@@ -118,6 +118,7 @@ html[data-tema="oscuro"] .badge-error { background: #7f1d1d; color: #fecaca; }
 .btn-primario { background: var(--acento); color: var(--acento-texto); }
 .btn-secundario { background: color-mix(in srgb, var(--acento) 85%, #000); color: #fff; }
 .btn-suave { background: var(--acento-suave); color: var(--acento); }
+.btn-exito { background: var(--exito); color: #fff; }
 .btn-peligro { background: var(--error); color: #fff; }
 .btn-peligro-suave { background: #fee2e2; color: #991b1b; }
 html[data-tema="oscuro"] .btn-peligro-suave { background: #7f1d1d; color: #fecaca; }
@@ -142,6 +143,27 @@ html[data-tema="oscuro"] .btn-peligro-suave { background: #7f1d1d; color: #fecac
 .campo input[type="color"] { padding: 4px; height: 48px; }
 .campo-doble { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .buscador { margin-top: 8px; }
+
+/* ---------- Modo Compromiso / Pago ---------- */
+.toggle-modo {
+  display: flex; gap: 6px; margin: 10px 0;
+  background: var(--borde); border-radius: 14px; padding: 5px;
+}
+.modo-btn {
+  flex: 1; border: none; cursor: pointer;
+  padding: 12px 8px; border-radius: 10px;
+  font-size: 1rem; font-weight: 800;
+  background: transparent; color: var(--texto-suave);
+  transition: background .15s, color .15s;
+}
+.modo-btn.activo { background: var(--acento); color: var(--acento-texto); }
+.modo-btn.activo.modo-pago-activo { background: var(--exito); }
+
+.barra-pago {
+  background: #16a34a;
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+.separador-suave { height: 1px; background: var(--borde); margin: 12px 0; }
 
 /* ---------- Registro rápido: separador y sugerencias por nombre ---------- */
 .campo-o {

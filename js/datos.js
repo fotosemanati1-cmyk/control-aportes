@@ -24,6 +24,7 @@ const Datos = (() => {
       },
       miembros: [],          // {id, numero, nombre, telefono, grupo, ministerio, tipo, estado, observaciones, creado}
       compromisos: {},       // id -> {valor, fecha}
+      pagos: {},             // id -> [ {valor, fecha}, ... ]  (abonos)
       historial: [],         // {id, fecha, miembroId, numero, nombre, accion, valor, usuario, observaciones}
       _secuencia: 1,         // para ids internos
     };
@@ -45,6 +46,7 @@ const Datos = (() => {
         config: { ...base.config, ...(obj.config || {}) },
         miembros: Array.isArray(obj.miembros) ? obj.miembros : [],
         compromisos: obj.compromisos || {},
+        pagos: obj.pagos || {},
         historial: Array.isArray(obj.historial) ? obj.historial : [],
       };
       // migración: nombre genérico antiguo -> nombre real de la iglesia
@@ -164,6 +166,7 @@ const Datos = (() => {
     if (!m) return { ok: false, error: "No existe esa persona." };
     datos.miembros = datos.miembros.filter(x => x.id !== id);
     delete datos.compromisos[id];
+    delete datos.pagos[id];
     if (borrarHistorial) {
       datos.historial = datos.historial.filter(h => h.miembroId !== id);
     } else {
@@ -203,6 +206,47 @@ const Datos = (() => {
     registrarHistorial(m, "eliminación de compromiso", previo, observaciones);
     guardar();
     return { ok: true };
+  }
+
+  /* ----------------------- pagos (abonos) ----------------------- */
+
+  function pagosDe(id) {
+    return datos.pagos[id] || [];
+  }
+
+  function totalPagado(id) {
+    return pagosDe(id).reduce((a, p) => a + p.valor, 0);
+  }
+
+  /** Saldo pendiente = compromiso - pagado (nunca negativo). */
+  function saldoDe(id) {
+    const c = datos.compromisos[id];
+    return Math.max(0, (c ? c.valor : 0) - totalPagado(id));
+  }
+
+  /** Registra un pago o abono. */
+  function registrarPago(id, valor, observaciones = "") {
+    const m = porId(id);
+    if (!m) return { ok: false, error: "No existe esa persona." };
+    const v = Number(valor);
+    if (!Number.isFinite(v) || v <= 0) return { ok: false, error: "El valor del pago debe ser mayor que cero." };
+    if (!datos.pagos[id]) datos.pagos[id] = [];
+    datos.pagos[id].push({ valor: v, fecha: new Date().toISOString() });
+    registrarHistorial(m, "pago", v, observaciones);
+    guardar();
+    return { ok: true, pagado: totalPagado(id), saldo: saldoDe(id) };
+  }
+
+  /** Anula el último pago de una persona (para corregir errores). */
+  function quitarUltimoPago(id, observaciones = "") {
+    const m = porId(id);
+    const lista = datos.pagos[id];
+    if (!m || !lista || !lista.length) return { ok: false, error: "No hay pagos que anular." };
+    const ultimo = lista.pop();
+    if (!lista.length) delete datos.pagos[id];
+    registrarHistorial(m, "anulación de pago", ultimo.valor, observaciones || "Último pago anulado");
+    guardar();
+    return { ok: true, valor: ultimo.valor };
   }
 
   /* ----------------------- historial ----------------------- */
@@ -247,6 +291,14 @@ const Datos = (() => {
       if (!menor || x.v < menor.v) menor = x;
     }
 
+    // cifras de pagos
+    let pagado = 0, alDia = 0, deben = 0;
+    for (const x of valores) {
+      const p = totalPagado(x.m.id);
+      pagado += p;
+      if (p >= x.v) alDia++; else deben++;
+    }
+
     return {
       meta,
       total,
@@ -261,6 +313,12 @@ const Datos = (() => {
       menor: menor ? { valor: menor.v, nombre: menor.m.nombre } : null,
       porcentaje: meta > 0 ? Math.min(100, (total / meta) * 100) : 0,
       saldo: Math.max(0, meta - total),
+      // pagos
+      pagado,
+      porCobrar: Math.max(0, total - pagado),
+      alDia,
+      deben,
+      pctPagado: total > 0 ? Math.min(100, (pagado / total) * 100) : 0,
     };
   }
 
@@ -274,6 +332,7 @@ const Datos = (() => {
         `Campaña "${datos.config.campana}" cerrada`);
     }
     datos.compromisos = {};
+    datos.pagos = {};
     guardar();
   }
 
@@ -298,6 +357,7 @@ const Datos = (() => {
         ...base, ...d,
         config: { ...base.config, ...(d.config || {}) },
         compromisos: d.compromisos || {},
+        pagos: d.pagos || {},
         historial: Array.isArray(d.historial) ? d.historial : [],
       };
       guardar();
@@ -317,6 +377,7 @@ const Datos = (() => {
     siguienteNumero, porNumero, porId,
     agregarMiembro, editarMiembro, eliminarMiembro,
     tieneCompromiso, registrarCompromiso, quitarCompromiso,
+    pagosDe, totalPagado, saldoDe, registrarPago, quitarUltimoPago,
     historialDe, estadisticas,
     nuevaCampana, borrarTodo,
     exportarRespaldo, importarRespaldo,

@@ -83,10 +83,35 @@ function pintarDashboard() {
   $("#dash-mayor-nombre").textContent = s.mayor ? s.mayor.nombre : "—";
   $("#dash-menor").textContent = s.menor ? Util.moneda(s.menor.valor) : "—";
   $("#dash-menor-nombre").textContent = s.menor ? s.menor.nombre : "—";
+  // pagos
+  $("#dash-barra-pago").style.width = s.pctPagado.toFixed(1) + "%";
+  $("#dash-pct-pagado").textContent = s.pctPagado.toFixed(1) + "% pagado";
+  $("#dash-porcobrar").textContent = "Por cobrar: " + Util.moneda(s.porCobrar);
+  $("#dash-pagado").textContent = Util.moneda(s.pagado);
+  $("#dash-aldia").textContent = s.alDia + " al día";
+  $("#dash-deben-valor").textContent = Util.moneda(s.porCobrar);
+  $("#dash-deben-n").textContent = s.deben + " personas";
 }
 
 /* ----------------------- registro rápido ----------------------- */
 let regPersona = null;
+let modoRegistro = "compromiso"; // "compromiso" | "pago"
+
+function cambiarModo(modo) {
+  modoRegistro = modo;
+  const esPago = modo === "pago";
+  $("#modo-compromiso").classList.toggle("activo", !esPago);
+  $("#modo-pago").classList.toggle("activo", esPago);
+  $("#modo-pago").classList.toggle("modo-pago-activo", esPago);
+  $("#reg-valor-etiqueta").textContent = esPago ? "Valor del pago / abono" : "Valor del compromiso";
+  $("#reg-guardar").textContent = esPago ? "💰 Registrar pago" : "💾 Guardar compromiso";
+  $("#reg-guardar").className = "btn btn-grande btn-bloque " + (esPago ? "btn-exito" : "btn-primario");
+  // refrescar la ficha si hay persona seleccionada
+  if (regPersona) mostrarInfoRegistro(regPersona, true);
+  $("#reg-numero").focus();
+}
+$("#modo-compromiso").addEventListener("click", () => cambiarModo("compromiso"));
+$("#modo-pago").addEventListener("click", () => cambiarModo("pago"));
 
 function pintarMiniResumen() {
   const s = Datos.estadisticas();
@@ -106,10 +131,29 @@ function mostrarInfoRegistro(m, huboTexto) {
   $("#reg-estado").textContent = m.estado === "activo" ? "Activo" : "Inactivo";
   $("#reg-estado").className = "badge " + (m.estado === "activo" ? "badge-exito" : "badge-error");
   const tiene = Datos.tieneCompromiso(m.id);
-  $("#reg-previo").classList.toggle("oculta", !tiene);
-  if (tiene) {
-    $("#reg-previo").textContent = "⚠️ Ya tiene compromiso: " +
-      Util.moneda(Datos.compromisos[m.id].valor) + " (se actualizará)";
+  const hayPagos = Datos.pagosDe(m.id).length > 0;
+  $("#reg-deshacer-pago").classList.toggle("oculta", !(modoRegistro === "pago" && hayPagos));
+
+  if (modoRegistro === "pago") {
+    // ficha de cobro: compromiso, pagado y saldo
+    $("#reg-previo").classList.remove("oculta");
+    if (tiene) {
+      const comp = Datos.compromisos[m.id].valor;
+      const pagado = Datos.totalPagado(m.id);
+      const saldo = Datos.saldoDe(m.id);
+      $("#reg-previo").textContent = saldo <= 0
+        ? "✅ Al día — Compromiso: " + Util.moneda(comp) + " · Pagado: " + Util.moneda(pagado)
+        : "📋 Compromiso: " + Util.moneda(comp) + " · 💰 Pagado: " + Util.moneda(pagado) +
+          " · 🧾 Debe: " + Util.moneda(saldo);
+    } else {
+      $("#reg-previo").textContent = "⚠️ No tiene compromiso registrado (el pago se aceptará igual)";
+    }
+  } else {
+    $("#reg-previo").classList.toggle("oculta", !tiene);
+    if (tiene) {
+      $("#reg-previo").textContent = "⚠️ Ya tiene compromiso: " +
+        Util.moneda(Datos.compromisos[m.id].valor) + " (se actualizará)";
+    }
   }
 }
 
@@ -175,9 +219,17 @@ function guardarRegistroRapido() {
   if (!regPersona) { toast("Escribe un número válido", "error"); $("#reg-numero").focus(); return; }
   const valor = $("#reg-valor").value;
   if (valor === "" || Number(valor) < 0) { toast("Escribe el valor", "error"); $("#reg-valor").focus(); return; }
-  const r = Datos.registrarCompromiso(regPersona.id, valor);
-  if (!r.ok) { toast(r.error, "error"); return; }
-  toast("✅ " + regPersona.nombre + ": " + Util.moneda(valor), "exito");
+
+  if (modoRegistro === "pago") {
+    const r = Datos.registrarPago(regPersona.id, valor);
+    if (!r.ok) { toast(r.error, "error"); return; }
+    toast("💰 " + regPersona.nombre + " pagó " + Util.moneda(valor) +
+      (r.saldo > 0 ? " · debe " + Util.moneda(r.saldo) : " · ✅ al día"), "exito");
+  } else {
+    const r = Datos.registrarCompromiso(regPersona.id, valor);
+    if (!r.ok) { toast(r.error, "error"); return; }
+    toast("✅ " + regPersona.nombre + ": " + Util.moneda(valor), "exito");
+  }
   // limpiar y volver al número
   $("#reg-numero").value = "";
   $("#reg-valor").value = "";
@@ -190,6 +242,29 @@ function guardarRegistroRapido() {
   pintarMiniResumen();
   $("#reg-numero").focus();
 }
+
+/* --- anular el último pago de la persona seleccionada --- */
+$("#reg-deshacer-pago").addEventListener("click", () => {
+  if (!regPersona) return;
+  const pagos = Datos.pagosDe(regPersona.id);
+  if (!pagos.length) return;
+  const ultimo = pagos[pagos.length - 1].valor;
+  const persona = regPersona;
+  confirmar("Anular último pago",
+    `Se anulará el último pago de ${persona.nombre} por ${Util.moneda(ultimo)}. ¿Continuar?`,
+    [
+      { texto: "Sí, anular", clase: "btn-peligro-suave", al: () => {
+        const r = Datos.quitarUltimoPago(persona.id);
+        if (r.ok) {
+          toast("↩ Pago de " + Util.moneda(r.valor) + " anulado", "exito");
+          if (regPersona && regPersona.id === persona.id) mostrarInfoRegistro(persona, true);
+          pintarMiniResumen();
+          pintarDashboard();
+        } else toast(r.error, "error");
+      }},
+      { texto: "Cancelar" },
+    ]);
+});
 
 /* --- persona nueva sin lista: nombre + aporte en un solo paso --- */
 $("#btn-persona-nueva").addEventListener("click", () => {
@@ -336,6 +411,8 @@ function pasaFiltro(m) {
     case "simpatizantes": return m.tipo === "simpatizante";
     case "con": return tiene;
     case "sin": return !tiene && m.estado === "activo";
+    case "aldia": return tiene && Datos.saldoDe(m.id) <= 0;
+    case "deben": return tiene && Datos.saldoDe(m.id) > 0;
     default: return true;
   }
 }
@@ -348,6 +425,14 @@ function pintarMiembros() {
 
   $("#mie-cuerpo").innerHTML = lista.map(m => {
     const c = Datos.compromisos[m.id];
+    const pagado = Datos.totalPagado(m.id);
+    const saldo = Datos.saldoDe(m.id);
+    let celdaSaldo = "—";
+    if (c) {
+      celdaSaldo = saldo <= 0
+        ? '<span class="badge badge-exito">✅ Al día</span>'
+        : '<span class="badge badge-error">' + Util.moneda(saldo) + "</span>";
+    }
     return `<tr>
       <td><b>${m.numero}</b></td>
       <td>${E(m.nombre)}</td>
@@ -355,7 +440,8 @@ function pintarMiembros() {
       <td>${E(m.telefono) || "—"}</td>
       <td><span class="badge ${m.estado === "activo" ? "badge-exito" : "badge-error"}">${m.estado}</span></td>
       <td class="derecha">${c ? "<b>" + Util.moneda(c.valor) + "</b>" : "—"}</td>
-      <td>${c ? Util.fechaCorta(c.fecha) : "—"}</td>
+      <td class="derecha">${pagado > 0 ? Util.moneda(pagado) : "—"}</td>
+      <td>${celdaSaldo}</td>
       <td class="acciones">
         <button class="btn-mini" title="Editar" data-accion="editar" data-id="${m.id}">✏️</button>
         <button class="btn-mini" title="Historial" data-accion="historial" data-id="${m.id}">📄</button>
@@ -616,6 +702,9 @@ function datosReporte() {
         ["Mayor compromiso", s.mayor ? s.mayor.valor : 0],
         ["Menor compromiso", s.menor ? s.menor.valor : 0],
         ["Avance %", s.porcentaje.toFixed(1)], ["Saldo para la meta", s.saldo],
+        ["Total pagado (recaudado)", s.pagado], ["Por cobrar", s.porCobrar],
+        ["Personas al día", s.alDia], ["Personas que deben", s.deben],
+        ["% pagado del compromiso", s.pctPagado.toFixed(1)],
       ]};
     case "listado":
       return { titulo: "Listado completo", filas: [cab, ...Datos.miembros.sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
@@ -623,6 +712,23 @@ function datosReporte() {
       return { titulo: "Pendientes", filas: [cab, ...activos.filter(m => conValor(m) === null).sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
     case "compromisos":
       return { titulo: "Compromisos registrados", filas: [cab, ...activos.filter(m => conValor(m) !== null).sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
+    case "pagos": {
+      const cabPago = ["N°", "Nombre", "Compromiso", "Pagado", "Saldo", "Último pago"];
+      const conPagos = activos.filter(m => Datos.totalPagado(m.id) > 0)
+        .sort((a, b) => a.numero - b.numero);
+      return { titulo: "Pagos registrados", filas: [cabPago, ...conPagos.map(m => {
+        const pagos = Datos.pagosDe(m.id);
+        return [m.numero, m.nombre, conValor(m) ?? 0, Datos.totalPagado(m.id), Datos.saldoDe(m.id),
+          Util.fechaCorta(pagos[pagos.length - 1].fecha)];
+      })]};
+    }
+    case "deudores": {
+      const cabDeuda = ["N°", "Nombre", "Teléfono", "Compromiso", "Pagado", "Debe"];
+      const deudores = activos.filter(m => conValor(m) !== null && Datos.saldoDe(m.id) > 0)
+        .sort((a, b) => Datos.saldoDe(b.id) - Datos.saldoDe(a.id));
+      return { titulo: "Deudores (falta por pagar)", filas: [cabDeuda, ...deudores.map(m =>
+        [m.numero, m.nombre, m.telefono, conValor(m), Datos.totalPagado(m.id), Datos.saldoDe(m.id)])]};
+    }
     case "simpatizantes":
       return { titulo: "Simpatizantes", filas: [cab, ...Datos.miembros.filter(m => m.tipo === "simpatizante").sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
     case "top": {
@@ -659,13 +765,13 @@ function pintarReporte() {
   }
 
   const esNumerica = (celda, j, fila0) => typeof celda === "number" ||
-    ["compromiso", "total", "valor", "personas", "con compromiso", "puesto", "n°"].includes(String(fila0[j]).toLowerCase());
+    ["compromiso", "total", "valor", "personas", "con compromiso", "puesto", "n°", "pagado", "saldo", "debe"].includes(String(fila0[j]).toLowerCase());
   html += "<table><thead><tr>" +
     filas[0].map(c => `<th>${E(c)}</th>`).join("") + "</tr></thead><tbody>" +
     filas.slice(1).map(f => "<tr>" + f.map((c, j) => {
-      const esDinero = ["compromiso", "total", "valor", "mayor compromiso", "menor compromiso"].some(p =>
+      const esDinero = ["compromiso", "total", "valor", "mayor compromiso", "menor compromiso", "pagado", "saldo", "debe"].some(p =>
         String(filas[0][j]).toLowerCase().includes(p.split(" ")[0]) && typeof c === "number") ||
-        (repActual === "resumen" && typeof c === "number" && /meta|total|subtotal|promedio|mayor|menor|saldo/i.test(String(f[0])));
+        (repActual === "resumen" && typeof c === "number" && /meta|total|subtotal|promedio|mayor|menor|saldo|cobrar/i.test(String(f[0])));
       const cont = esDinero ? Util.moneda(c) : E(c);
       return `<td class="${esNumerica(c, j, filas[0]) ? "derecha" : ""}">${cont}</td>`;
     }).join("") + "</tr>").join("") +

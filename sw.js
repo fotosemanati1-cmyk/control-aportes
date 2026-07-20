@@ -1,7 +1,7 @@
 /* Service Worker — funcionamiento 100% sin internet (cache-first) */
 "use strict";
 
-const CACHE = "aportes-v11";
+const CACHE = "aportes-v12";
 const ARCHIVOS = [
   "./",
   "./index.html",

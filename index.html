@@ -49,6 +49,12 @@
         <span id="dash-porcentaje" class="badge badge-acento">0%</span>
         <span id="dash-saldo" class="texto-suave">Faltan $0</span>
       </div>
+      <div class="separador-suave"></div>
+      <div class="barra-progreso delgada"><div id="dash-barra-pago" class="barra-relleno barra-pago"></div></div>
+      <div class="progreso-pie">
+        <span id="dash-pct-pagado" class="badge badge-exito">0% pagado</span>
+        <span id="dash-porcobrar" class="texto-suave">Por cobrar: $0</span>
+      </div>
     </div>
 
     <div class="rejilla-stats">
@@ -56,6 +62,8 @@
       <div class="tarjeta stat"><div class="etiqueta">🤝 Simpatizantes</div><div id="dash-sub-simp" class="cifra-media">$0</div><div id="dash-n-simp" class="texto-suave">0 personas</div></div>
       <div class="tarjeta stat"><div class="etiqueta">✅ Registrados</div><div id="dash-registrados" class="cifra-media">0</div><div class="texto-suave">con compromiso</div></div>
       <div class="tarjeta stat"><div class="etiqueta">⏳ Pendientes</div><div id="dash-pendientes" class="cifra-media">0</div><div class="texto-suave">sin compromiso</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">💰 Recaudado</div><div id="dash-pagado" class="cifra-media">$0</div><div id="dash-aldia" class="texto-suave">0 al día</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">🧾 Deben</div><div id="dash-deben-valor" class="cifra-media">$0</div><div id="dash-deben-n" class="texto-suave">0 personas</div></div>
       <div class="tarjeta stat"><div class="etiqueta">📊 Promedio</div><div id="dash-promedio" class="cifra-media">$0</div><div class="texto-suave">por persona</div></div>
       <div class="tarjeta stat"><div class="etiqueta">⬆ Mayor</div><div id="dash-mayor" class="cifra-media">$0</div><div id="dash-mayor-nombre" class="texto-suave">—</div></div>
       <div class="tarjeta stat"><div class="etiqueta">⬇ Menor</div><div id="dash-menor" class="cifra-media">$0</div><div id="dash-menor-nombre" class="texto-suave">—</div></div>
@@ -72,6 +80,10 @@
   <section id="vista-registro" class="vista oculta">
     <div class="tarjeta">
       <h2>⚡ Registro rápido</h2>
+      <div class="toggle-modo">
+        <button id="modo-compromiso" class="modo-btn activo">📋 Compromiso</button>
+        <button id="modo-pago" class="modo-btn">💰 Pago</button>
+      </div>
       <p class="texto-suave">Busca por número o por nombre, luego el valor. Enter para guardar.</p>
       <label class="campo">
         <span>Número de lista</span>
@@ -90,10 +102,11 @@
           <span id="reg-estado" class="badge">—</span>
         </div>
         <div id="reg-previo" class="reg-previo oculta"></div>
+        <button id="reg-deshacer-pago" class="btn btn-suave oculta">↩ Anular último pago</button>
       </div>
       <div id="reg-noexiste" class="aviso-error oculta">No existe ese número en la lista.</div>
       <label class="campo">
-        <span>Valor del compromiso</span>
+        <span id="reg-valor-etiqueta">Valor del compromiso</span>
         <input id="reg-valor" type="number" inputmode="numeric" min="0" placeholder="Ej: 50000" autocomplete="off">
       </label>
       <button id="reg-guardar" class="btn btn-primario btn-grande btn-bloque">💾 Guardar compromiso</button>
@@ -165,6 +178,8 @@
         <button class="chip" data-filtro="simpatizantes">Simpatizantes</button>
         <button class="chip" data-filtro="con">Con compromiso</button>
         <button class="chip" data-filtro="sin">Pendientes</button>
+        <button class="chip" data-filtro="aldia">✅ Pagaron</button>
+        <button class="chip" data-filtro="deben">🧾 Deben</button>
       </div>
       <div class="fila-botones-mini">
         <button id="btn-importar" class="btn btn-suave">📥 Importar Excel/CSV</button>
@@ -174,7 +189,7 @@
     <div class="tarjeta sin-relleno">
       <div class="tabla-scroll">
         <table class="tabla-miembros">
-          <thead><tr><th>N°</th><th>Nombre</th><th>Tipo</th><th>Teléfono</th><th>Estado</th><th>Compromiso</th><th>Fecha</th><th></th></tr></thead>
+          <thead><tr><th>N°</th><th>Nombre</th><th>Tipo</th><th>Teléfono</th><th>Estado</th><th>Compromiso</th><th>Pagado</th><th>Saldo</th><th></th></tr></thead>
           <tbody id="mie-cuerpo"></tbody>
         </table>
       </div>
@@ -191,6 +206,8 @@
         <button class="chip" data-rep="listado">Listado</button>
         <button class="chip" data-rep="pendientes">Pendientes</button>
         <button class="chip" data-rep="compromisos">Compromisos</button>
+        <button class="chip" data-rep="pagos">Pagos</button>
+        <button class="chip" data-rep="deudores">Deudores</button>
         <button class="chip" data-rep="simpatizantes">Simpatizantes</button>
         <button class="chip" data-rep="top">Top 10</button>
         <button class="chip" data-rep="historial">Historial</button>
