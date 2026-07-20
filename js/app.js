@@ -423,6 +423,9 @@ function abrirModalMiembro(id, tipoInicial) {
   $("#mm-observaciones").value = m ? m.observaciones : "";
   $("#mm-valor").value = "";
   $("#mm-campo-valor").classList.toggle("oculta", !!m); // valor solo al crear
+  // al AGREGAR se ocultan los campos avanzados (teléfono, grupo, ministerio, estado);
+  // al EDITAR sí se muestran para poder corregirlos
+  $$("#modal-miembro .campo-avanzado").forEach(c => c.classList.toggle("oculta", !m));
   $("#mm-error").classList.add("oculta");
   mostrarModal("#modal-miembro");
   setTimeout(() => $("#mm-nombre").focus(), 80);

@@ -258,17 +258,17 @@
     <h3 id="mm-titulo">Agregar persona</h3>
     <label class="campo"><span>Número</span><input id="mm-numero" type="number" inputmode="numeric" min="1"></label>
     <label class="campo"><span>Nombre *</span><input id="mm-nombre" type="text" autocomplete="off"></label>
-    <label class="campo"><span>Teléfono</span><input id="mm-telefono" type="tel" autocomplete="off"></label>
-    <label class="campo"><span>Grupo</span><input id="mm-grupo" type="text" autocomplete="off"></label>
-    <label class="campo"><span>Ministerio</span><input id="mm-ministerio" type="text" autocomplete="off"></label>
-    <div class="campo-doble">
-      <label class="campo"><span>Tipo</span>
-        <select id="mm-tipo"><option value="miembro">Miembro</option><option value="simpatizante">Simpatizante</option></select>
-      </label>
-      <label class="campo"><span>Estado</span>
-        <select id="mm-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
-      </label>
+    <label class="campo"><span>Tipo</span>
+      <select id="mm-tipo"><option value="miembro">Miembro</option><option value="simpatizante">Simpatizante</option></select>
+    </label>
+    <label class="campo campo-avanzado"><span>Teléfono</span><input id="mm-telefono" type="tel" autocomplete="off"></label>
+    <div class="campo-doble campo-avanzado">
+      <label class="campo"><span>Grupo</span><input id="mm-grupo" type="text" autocomplete="off"></label>
+      <label class="campo"><span>Ministerio</span><input id="mm-ministerio" type="text" autocomplete="off"></label>
     </div>
+    <label class="campo campo-avanzado"><span>Estado</span>
+      <select id="mm-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
+    </label>
     <label class="campo"><span>Observaciones</span><textarea id="mm-observaciones" rows="2"></textarea></label>
     <label class="campo oculta" id="mm-campo-valor"><span>Valor del compromiso (opcional)</span><input id="mm-valor" type="number" inputmode="numeric" min="0"></label>
     <div id="mm-error" class="aviso-error oculta"></div>
