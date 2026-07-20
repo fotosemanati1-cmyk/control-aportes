@@ -229,6 +229,13 @@ html[data-tema="oscuro"] .aviso-error { background: #7f1d1d; color: #fecaca; }
   width: 34px; height: 34px; cursor: pointer; font-size: .95rem;
 }
 .btn-mini:active { transform: scale(.93); }
+.btn-pago-total {
+  border: none; cursor: pointer;
+  background: var(--exito); color: #fff;
+  font-weight: 700; font-size: .82rem; white-space: nowrap;
+  padding: 7px 12px; border-radius: 9px;
+}
+.btn-pago-total:active { transform: scale(.95); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .chip {
   border: none; padding: 8px 14px; border-radius: 99px; cursor: pointer;

@@ -22,7 +22,7 @@ const Datos = (() => {
         tema: "claro",
         logo: null,          // dataURL
       },
-      miembros: [],          // {id, numero, nombre, telefono, grupo, ministerio, tipo, estado, observaciones, creado}
+      miembros: [],          // {id, numero, nombre, telefono, tipo, observaciones, creado}
       compromisos: {},       // id -> {valor, fecha}
       pagos: {},             // id -> [ {valor, fecha}, ... ]  (abonos)
       historial: [],         // {id, fecha, miembroId, numero, nombre, accion, valor, usuario, observaciones}
@@ -119,7 +119,6 @@ const Datos = (() => {
       grupo: String(campos.grupo || "").trim(),
       ministerio: String(campos.ministerio || "").trim(),
       tipo: campos.tipo === "simpatizante" ? "simpatizante" : "miembro",
-      estado: campos.estado === "inactivo" ? "inactivo" : "activo",
       observaciones: String(campos.observaciones || "").trim(),
       creado: new Date().toISOString(),
     };
@@ -152,7 +151,6 @@ const Datos = (() => {
     m.grupo = String(campos.grupo || "").trim();
     m.ministerio = String(campos.ministerio || "").trim();
     m.tipo = campos.tipo === "simpatizante" ? "simpatizante" : "miembro";
-    m.estado = campos.estado === "inactivo" ? "inactivo" : "activo";
     m.observaciones = String(campos.observaciones || "").trim();
     guardar();
     return { ok: true, miembro: m };
@@ -275,7 +273,7 @@ const Datos = (() => {
    * Calcula TODAS las cifras del tablero en una pasada.
    */
   function estadisticas() {
-    const activos = datos.miembros.filter(m => m.estado === "activo");
+    const activos = datos.miembros;
     const conCompromiso = activos.filter(m => tieneCompromiso(m.id));
     const valores = conCompromiso.map(m => ({ m, v: datos.compromisos[m.id].valor }));
 

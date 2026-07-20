@@ -170,7 +170,7 @@ $("#reg-nombre-buscar").addEventListener("input", () => {
   const caja = $("#reg-sugerencias");
   if (!texto) { caja.classList.add("oculta"); caja.innerHTML = ""; return; }
   const resultados = Datos.miembros
-    .filter(m => m.estado === "activo" && m.nombre.toLowerCase().includes(texto))
+    .filter(m => m.nombre.toLowerCase().includes(texto))
     .sort((a, b) => a.nombre.localeCompare(b.nombre))
     .slice(0, 8);
   caja.innerHTML = resultados.length
@@ -319,7 +319,6 @@ function pintarCaptura() {
 
   const cuerpo = $("#cap-cuerpo");
   const lista = Datos.miembros
-    .filter(m => m.estado === "activo")
     .filter(m => !filtro || m.nombre.toLowerCase().includes(filtro) || String(m.numero).includes(filtro))
     .sort((a, b) => a.numero - b.numero);
 
@@ -408,7 +407,7 @@ function pasaFiltro(m) {
     case "miembros": return m.tipo === "miembro";
     case "simpatizantes": return m.tipo === "simpatizante";
     case "con": return tiene;
-    case "sin": return !tiene && m.estado === "activo";
+    case "sin": return !tiene;
     case "aldia": return tiene && Datos.saldoDe(m.id) <= 0;
     case "deben": return tiene && Datos.saldoDe(m.id) > 0;
     default: return true;
@@ -429,7 +428,7 @@ function pintarMiembros() {
     if (c) {
       celdaSaldo = saldo <= 0
         ? '<span class="badge badge-exito">✅ Al día</span>'
-        : '<span class="badge badge-error">' + Util.moneda(saldo) + "</span>";
+        : `<button class="btn-pago-total" data-pagar="${m.id}">💰 Pagó ${Util.moneda(saldo)}</button>`;
     }
     return `<tr>
       <td><b>${m.numero}</b></td>
@@ -459,6 +458,24 @@ $("#mie-filtros").addEventListener("click", e => {
 });
 
 $("#mie-cuerpo").addEventListener("click", e => {
+  // botón de pago total en la columna Saldo
+  const btnPagar = e.target.closest("button[data-pagar]");
+  if (btnPagar) {
+    const m = Datos.porId(btnPagar.dataset.pagar);
+    if (!m) return;
+    const saldo = Datos.saldoDe(m.id);
+    confirmar("Registrar pago total",
+      `¿${m.nombre} pagó el total de ${Util.moneda(saldo)}?`,
+      [
+        { texto: "Aceptar", clase: "btn-exito", al: () => {
+          const r = Datos.registrarPago(m.id, saldo, "Pago total desde la lista");
+          if (r.ok) { toast("💰 " + m.nombre + " pagó " + Util.moneda(saldo) + " · ✅ al día", "exito"); refrescarTodo(); }
+          else toast(r.error, "error");
+        }},
+        { texto: "Cancelar" },
+      ]);
+    return;
+  }
   const btn = e.target.closest("button[data-accion]");
   if (!btn) return;
   const id = btn.dataset.id;
@@ -637,7 +654,7 @@ $("#input-importar").addEventListener("change", async e => {
       numero, nombre,
       telefono: iTel >= 0 ? String(f[iTel] ?? "").trim() : "",
       observaciones: iObs >= 0 ? String(f[iObs] ?? "").trim() : "",
-      tipo: "miembro", estado: "activo",
+      tipo: "miembro",
     });
   });
 
@@ -677,7 +694,7 @@ $("#rep-tabs").addEventListener("click", e => {
 /** Devuelve {titulo, filas} del reporte actual para exportar/imprimir. */
 function datosReporte() {
   const s = Datos.estadisticas();
-  const activos = Datos.miembros.filter(m => m.estado === "activo");
+  const activos = Datos.miembros;
   const conValor = m => (Datos.compromisos[m.id] ? Datos.compromisos[m.id].valor : null);
   const filaPersona = m => [m.numero, m.nombre, m.tipo === "miembro" ? "Miembro" : "Simpatizante",
     m.telefono,
