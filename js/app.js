@@ -95,10 +95,9 @@ function pintarMiniResumen() {
   $("#reg-pend").textContent = s.pendientes;
 }
 
-$("#reg-numero").addEventListener("input", () => {
-  const m = Datos.porNumero($("#reg-numero").value);
+function mostrarInfoRegistro(m, huboTexto) {
   regPersona = m;
-  $("#reg-noexiste").classList.toggle("oculta", !( $("#reg-numero").value && !m ));
+  $("#reg-noexiste").classList.toggle("oculta", !(huboTexto && !m));
   $("#reg-info").classList.toggle("oculta", !m);
   if (!m) return;
   $("#reg-nombre").textContent = m.numero + " · " + m.nombre;
@@ -114,10 +113,60 @@ $("#reg-numero").addEventListener("input", () => {
     $("#reg-previo").textContent = "⚠️ Ya tiene compromiso: " +
       Util.moneda(Datos.compromisos[m.id].valor) + " (se actualizará)";
   }
+}
+
+$("#reg-numero").addEventListener("input", () => {
+  const m = Datos.porNumero($("#reg-numero").value);
+  mostrarInfoRegistro(m, !!$("#reg-numero").value);
 });
 
 $("#reg-numero").addEventListener("keydown", e => {
   if (e.key === "Enter") { e.preventDefault(); $("#reg-valor").focus(); }
+});
+
+/* --- búsqueda por nombre (alternativa al número) --- */
+$("#reg-nombre-buscar").addEventListener("input", () => {
+  const texto = $("#reg-nombre-buscar").value.trim().toLowerCase();
+  const caja = $("#reg-sugerencias");
+  if (!texto) { caja.classList.add("oculta"); caja.innerHTML = ""; return; }
+  const resultados = Datos.miembros
+    .filter(m => m.estado === "activo" && m.nombre.toLowerCase().includes(texto))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .slice(0, 8);
+  caja.innerHTML = resultados.length
+    ? resultados.map(m => `<div class="sugerencia-item" data-id="${m.id}">
+        <span class="sugerencia-nombre">${E(m.nombre)}</span>
+        <span class="sugerencia-num">N° ${m.numero}</span>
+      </div>`).join("")
+    : '<div class="sugerencia-vacio">Sin coincidencias</div>';
+  caja.classList.remove("oculta");
+});
+
+$("#reg-nombre-buscar").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const primero = $("#reg-sugerencias .sugerencia-item");
+    if (primero) primero.click();
+  }
+});
+
+$("#reg-sugerencias").addEventListener("click", e => {
+  const item = e.target.closest(".sugerencia-item");
+  if (!item) return;
+  const m = Datos.porId(item.dataset.id);
+  if (!m) return;
+  $("#reg-numero").value = m.numero;
+  mostrarInfoRegistro(m, true);
+  $("#reg-nombre-buscar").value = "";
+  $("#reg-sugerencias").classList.add("oculta");
+  $("#reg-sugerencias").innerHTML = "";
+  $("#reg-valor").focus();
+});
+
+document.addEventListener("click", e => {
+  if (!e.target.closest("#reg-nombre-buscar") && !e.target.closest("#reg-sugerencias")) {
+    $("#reg-sugerencias").classList.add("oculta");
+  }
 });
 $("#reg-valor").addEventListener("keydown", e => {
   if (e.key === "Enter") { e.preventDefault(); guardarRegistroRapido(); }
@@ -134,6 +183,9 @@ function guardarRegistroRapido() {
   // limpiar y volver al número
   $("#reg-numero").value = "";
   $("#reg-valor").value = "";
+  $("#reg-nombre-buscar").value = "";
+  $("#reg-sugerencias").classList.add("oculta");
+  $("#reg-sugerencias").innerHTML = "";
   $("#reg-info").classList.add("oculta");
   $("#reg-noexiste").classList.add("oculta");
   regPersona = null;

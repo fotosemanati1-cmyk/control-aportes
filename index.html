@@ -72,10 +72,16 @@
   <section id="vista-registro" class="vista oculta">
     <div class="tarjeta">
       <h2>⚡ Registro rápido</h2>
-      <p class="texto-suave">Escribe el número de lista y el valor. Enter para guardar.</p>
+      <p class="texto-suave">Busca por número o por nombre, luego el valor. Enter para guardar.</p>
       <label class="campo">
         <span>Número de lista</span>
         <input id="reg-numero" type="number" inputmode="numeric" min="1" placeholder="Ej: 25" autocomplete="off">
+      </label>
+      <div class="campo-o"><span>o</span></div>
+      <label class="campo campo-relativo">
+        <span>Buscar por nombre</span>
+        <input id="reg-nombre-buscar" type="search" placeholder="Escribe el nombre..." autocomplete="off">
+        <div id="reg-sugerencias" class="sugerencias oculta"></div>
       </label>
       <div id="reg-info" class="reg-info oculta">
         <div id="reg-nombre" class="reg-nombre">—</div>
