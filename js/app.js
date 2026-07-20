@@ -193,7 +193,49 @@ function guardarRegistroRapido() {
   $("#reg-numero").focus();
 }
 
-$("#btn-nuevo-simpatizante").addEventListener("click", () => abrirModalMiembro(null, "simpatizante"));
+/* --- persona nueva sin lista: nombre + aporte en un solo paso --- */
+$("#btn-persona-nueva").addEventListener("click", () => {
+  const tarjeta = $("#tarjeta-persona-nueva");
+  tarjeta.classList.remove("oculta");
+  $("#pn-error").classList.add("oculta");
+  $("#pn-nombre").value = "";
+  $("#pn-valor").value = "";
+  $("#pn-tipo").value = "simpatizante";
+  tarjeta.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => $("#pn-nombre").focus(), 150);
+});
+
+$("#pn-cancelar").addEventListener("click", () => $("#tarjeta-persona-nueva").classList.add("oculta"));
+
+$("#pn-nombre").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#pn-valor").focus(); } });
+$("#pn-valor").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guardarPersonaNueva(); } });
+$("#pn-guardar").addEventListener("click", guardarPersonaNueva);
+
+function guardarPersonaNueva() {
+  const nombre = $("#pn-nombre").value.trim();
+  if (!nombre) {
+    $("#pn-error").textContent = "Escribe el nombre.";
+    $("#pn-error").classList.remove("oculta");
+    $("#pn-nombre").focus();
+    return;
+  }
+  const r = Datos.agregarMiembro({ nombre, tipo: $("#pn-tipo").value });
+  if (!r.ok) {
+    $("#pn-error").textContent = r.error;
+    $("#pn-error").classList.remove("oculta");
+    return;
+  }
+  const valor = $("#pn-valor").value;
+  if (valor !== "" && Number(valor) >= 0) {
+    Datos.registrarCompromiso(r.miembro.id, valor, "Registrado sin lista (nuevo)");
+  }
+  toast("✅ " + r.miembro.nombre + " agregado (N° " + r.miembro.numero + ")"
+    + (valor !== "" ? ": " + Util.moneda(valor) : ""), "exito");
+  $("#tarjeta-persona-nueva").classList.add("oculta");
+  pintarMiniResumen();
+  pintarDashboard();
+  $("#reg-numero").focus();
+}
 
 /* ----------------------- captura masiva ----------------------- */
 function pintarCaptura() {

@@ -105,7 +105,32 @@
       <div><span class="etiqueta">Avance</span><b id="reg-avance">0%</b></div>
       <div><span class="etiqueta">Pendientes</span><b id="reg-pend">0</b></div>
     </div>
-    <button id="btn-nuevo-simpatizante" class="btn btn-secundario btn-bloque">➕ Agregar simpatizante</button>
+
+    <button id="btn-persona-nueva" class="btn btn-secundario btn-bloque">➕ Persona nueva (no está en la lista)</button>
+    <div id="tarjeta-persona-nueva" class="tarjeta oculta">
+      <h2>➕ Registrar sin lista</h2>
+      <p class="texto-suave">Para alguien que no está en la lista importada. Se agrega y se registra su aporte en un solo paso.</p>
+      <label class="campo">
+        <span>Nombre *</span>
+        <input id="pn-nombre" type="text" placeholder="Nombre completo" autocomplete="off">
+      </label>
+      <label class="campo">
+        <span>Tipo</span>
+        <select id="pn-tipo">
+          <option value="simpatizante">Simpatizante</option>
+          <option value="miembro">Miembro</option>
+        </select>
+      </label>
+      <label class="campo">
+        <span>Valor del aporte</span>
+        <input id="pn-valor" type="number" inputmode="numeric" min="0" placeholder="Ej: 50000" autocomplete="off">
+      </label>
+      <div id="pn-error" class="aviso-error oculta"></div>
+      <div class="fila-botones">
+        <button id="pn-cancelar" class="btn btn-suave">Cancelar</button>
+        <button id="pn-guardar" class="btn btn-primario">💾 Guardar</button>
+      </div>
+    </div>
   </section>
 
   <!-- ····· CAPTURA MASIVA ····· -->
