@@ -896,6 +896,24 @@ $("#rep-tabs").addEventListener("click", e => {
   pintarReporte();
 });
 
+/** Fila "Total" que suma las columnas indicadas; el texto "Total" va en colEtiqueta. */
+function filaTotal(cab, cuerpo, indicesSuma, colEtiqueta = 1) {
+  const fila = cab.map(() => "");
+  fila[colEtiqueta] = "Total";
+  indicesSuma.forEach(idx => {
+    fila[idx] = cuerpo.reduce((s, f) => s + (typeof f[idx] === "number" ? f[idx] : 0), 0);
+  });
+  return fila;
+}
+
+/** Arma {filas} con la fila de Total agregada al final, y marca conTotal para el resaltado. */
+function conFilaTotal(titulo, cab, cuerpo, indicesSuma, colEtiqueta = 1) {
+  const filas = cuerpo.length
+    ? [cab, ...cuerpo, filaTotal(cab, cuerpo, indicesSuma, colEtiqueta)]
+    : [cab, ...cuerpo];
+  return { titulo, filas, conTotal: cuerpo.length > 0 };
+}
+
 function datosReporte() {
   const s = Datos.estadisticas();
   const t = tipoAct();
@@ -926,25 +944,31 @@ function datosReporte() {
       const filas = s.resumenProductos.map(p => t === "materiales"
         ? [p.nombre, p.unidad || "—", p.cantidad, p.entregado, p.pendiente, p.valor]
         : [p.nombre, p.precio, p.cantidad, p.valor]);
-      return { titulo: t === "materiales" ? "Materiales" : "Productos vendidos", filas: [cabP, ...filas] };
+      return t === "materiales"
+        ? conFilaTotal("Materiales", cabP, filas, [2, 3, 4, 5], 0)
+        : conFilaTotal("Productos vendidos", cabP, filas, [2, 3], 0);
     }
-    case "listado": return { titulo: "Listado completo", filas: [cab, ...activos.slice().sort((a, b) => a.numero - b.numero).map(filaPersona)] };
+    case "listado": return conFilaTotal("Listado completo", cab, activos.slice().sort((a, b) => a.numero - b.numero).map(filaPersona), [4]);
     case "pendientes": return { titulo: "Pendientes (sin registrar)", filas: [cab, ...activos.filter(m => conValor(m) === null).sort((a, b) => a.numero - b.numero).map(filaPersona)] };
-    case "compromisos": return { titulo: "Registrados", filas: [cab, ...activos.filter(m => conValor(m) !== null).sort((a, b) => a.numero - b.numero).map(filaPersona)] };
+    case "compromisos": return conFilaTotal("Registrados", cab, activos.filter(m => conValor(m) !== null).sort((a, b) => a.numero - b.numero).map(filaPersona), [4]);
     case "pagos": {
       const cabP = ["N°", "Nombre", t === "ventas" ? "Pedido" : "Comprometido", t === "materiales" ? "Entregado" : "Pagado", t === "materiales" ? "Falta valor" : "Saldo"];
       const con = activos.filter(m => rec(m) > 0).sort((a, b) => a.numero - b.numero);
-      return { titulo: t === "materiales" ? "Entregas" : "Pagos", filas: [cabP, ...con.map(m => [m.numero, m.nombre, conValor(m) ?? 0, rec(m), Math.max(0, (conValor(m) ?? 0) - rec(m))])] };
+      const cuerpo = con.map(m => [m.numero, m.nombre, conValor(m) ?? 0, rec(m), Math.max(0, (conValor(m) ?? 0) - rec(m))]);
+      return conFilaTotal(t === "materiales" ? "Entregas" : "Pagos", cabP, cuerpo, [2, 3, 4]);
     }
     case "deudores": {
       const cabD = ["N°", "Nombre", "Teléfono", "Comprometido", t === "materiales" ? "Entregado" : "Pagado", "Falta"];
       const deu = activos.filter(m => conValor(m) !== null && !Datos.cumplio(m.id)).sort((a, b) => (Datos.saldoDe(b.id)) - (Datos.saldoDe(a.id)));
-      return { titulo: t === "materiales" ? "Falta por entregar" : "Deudores", filas: [cabD, ...deu.map(m => [m.numero, m.nombre, m.telefono, conValor(m), rec(m), Math.max(0, (conValor(m) ?? 0) - rec(m))])] };
+      const cuerpo = deu.map(m => [m.numero, m.nombre, m.telefono, conValor(m), rec(m), Math.max(0, (conValor(m) ?? 0) - rec(m))]);
+      return conFilaTotal(t === "materiales" ? "Falta por entregar" : "Deudores", cabD, cuerpo, [3, 4, 5]);
     }
-    case "simpatizantes": return { titulo: "Simpatizantes", filas: [cab, ...activos.filter(m => m.tipo === "simpatizante").sort((a, b) => a.numero - b.numero).map(filaPersona)] };
+    case "simpatizantes": return conFilaTotal("Simpatizantes", cab, activos.filter(m => m.tipo === "simpatizante").sort((a, b) => a.numero - b.numero).map(filaPersona), [4]);
     case "top": {
+      const cabT = ["Puesto", "N°", "Nombre", "Valor"];
       const top = activos.filter(m => conValor(m) !== null).sort((a, b) => conValor(b) - conValor(a)).slice(0, 10);
-      return { titulo: "Top 10", filas: [["Puesto", "N°", "Nombre", "Valor"], ...top.map((m, i) => [i + 1, m.numero, m.nombre, conValor(m)])] };
+      const cuerpo = top.map((m, i) => [i + 1, m.numero, m.nombre, conValor(m)]);
+      return conFilaTotal("Top 10", cabT, cuerpo, [3], 2);
     }
     case "historial":
       return { titulo: "Historial de movimientos", filas: [
@@ -954,13 +978,43 @@ function datosReporte() {
   }
 }
 
+/** Arma el <table> de un reporte, con formato de dinero y la fila de Total resaltada.
+    Se usa tanto en pantalla como al imprimir, para que ambos se vean igual. */
+function construirTablaHTML(filas, conTotal) {
+  if (filas.length === 1) return '<div class="vacio">Sin datos para este reporte.</div>';
+  // en "productos" (materiales) Comprometido/Entregado/Falta son CANTIDADES, no dinero
+  const esProductos = repActual === "productos";
+  const columnasCantidad = esProductos
+    ? ["cantidad", "comprometido", "entregado", "falta", "puesto", "n°"]
+    : ["cantidad", "puesto", "n°"];
+  const dinero = ["compromiso", "pedido", "comprometido", "total", "valor", "pagado", "entregado",
+    "saldo", "falta", "recaudado", "meta", "subtotal", "promedio", "cobrar", "estimado", "por entregar", "precio"];
+  const esColDinero = j => dinero.some(p => String(filas[0][j]).toLowerCase().includes(p));
+  const esColCantidad = j => columnasCantidad.includes(String(filas[0][j]).toLowerCase());
+
+  const cuerpo = filas.slice(1);
+  const filasHTML = cuerpo.map((f, i) => {
+    const esFilaTotal = conTotal && i === cuerpo.length - 1;
+    const celdas = f.map((c, j) => {
+      const num = typeof c === "number";
+      const esDinero = num && esColDinero(j) && !esColCantidad(j);
+      const cont = esDinero ? money(c) : E(c);
+      return `<td class="${num ? "derecha" : ""}">${cont}</td>`;
+    }).join("");
+    return `<tr class="${esFilaTotal ? "fila-total" : ""}">${celdas}</tr>`;
+  }).join("");
+
+  return "<table><thead><tr>" + filas[0].map(c => `<th>${E(c)}</th>`).join("") +
+    "</tr></thead><tbody>" + filasHTML + "</tbody></table>";
+}
+
 function pintarReporte() {
   // ocultar pestaña Productos si es aportes
   const esAportes = tipoAct() === "aportes";
   $(".rep-solo-productos").classList.toggle("oculta", esAportes);
   if (esAportes && repActual === "productos") { repActual = "resumen"; $$("#rep-tabs .chip").forEach(c => c.classList.toggle("activo", c.dataset.rep === "resumen")); }
 
-  const { titulo, filas } = datosReporte();
+  const { filas, conTotal } = datosReporte();
   const s = Datos.estadisticas();
   let html = "";
   if (repActual === "resumen") {
@@ -974,16 +1028,7 @@ function pintarReporte() {
       <div class="rep-kpi"><span class="etiqueta">Avance</span><b>${s.porcentaje.toFixed(1)}%</b></div>
     </div><canvas id="rep-canvas" class="rep-grafica" width="640" height="320"></canvas>`;
   }
-  const dinero = ["compromiso", "pedido", "comprometido", "total", "valor", "pagado", "entregado", "saldo", "falta", "recaudado", "meta", "subtotal", "promedio", "cobrar", "estimado", "por entregar", "precio"];
-  const esCol = j => dinero.some(p => String(filas[0][j]).toLowerCase().includes(p));
-  html += "<table><thead><tr>" + filas[0].map(c => `<th>${E(c)}</th>`).join("") + "</tr></thead><tbody>" +
-    filas.slice(1).map(f => "<tr>" + f.map((c, j) => {
-      const num = typeof c === "number";
-      const esDinero = num && esCol(j) && !/^(cantidad|comprometido|entregado|falta|puesto|n°)$/i.test(String(filas[0][j]));
-      const cont = (esDinero && !/cantidad|puesto|^n°$/i.test(String(filas[0][j]))) ? money(c) : E(c);
-      return `<td class="${num ? "derecha" : ""}">${cont}</td>`;
-    }).join("") + "</tr>").join("") + "</tbody></table>";
-  if (filas.length === 1) html += '<div class="vacio">Sin datos para este reporte.</div>';
+  html += construirTablaHTML(filas, conTotal);
   $("#rep-contenido").innerHTML = html;
   const c = $("#rep-canvas");
   if (c) dibujarGrafica(c);
@@ -1017,10 +1062,8 @@ function dibujarGrafica(canvas) {
 $("#rep-excel").addEventListener("click", () => { const { titulo, filas } = datosReporte(); Util.exportarExcel(Datos.actividadActiva().nombre + " - " + titulo, titulo, filas); toast("Excel generado", "exito"); });
 $("#rep-csv").addEventListener("click", () => { const { titulo, filas } = datosReporte(); Util.descargar(Datos.actividadActiva().nombre + " - " + titulo + ".csv", "﻿" + Util.aCSV(filas), "text/csv;charset=utf-8"); toast("CSV generado", "exito"); });
 $("#rep-imprimir").addEventListener("click", () => {
-  const { titulo, filas } = datosReporte();
-  const tabla = "<table><thead><tr>" + filas[0].map(c => `<th>${E(c)}</th>`).join("") + "</tr></thead><tbody>" +
-    filas.slice(1).map(f => "<tr>" + f.map(c => `<td>${E(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
-  Util.imprimir(Datos.actividadActiva().nombre + " · " + titulo, "", tabla);
+  const { titulo, filas, conTotal } = datosReporte();
+  Util.imprimir(Datos.actividadActiva().nombre + " · " + titulo, "", construirTablaHTML(filas, conTotal));
 });
 
 /* ----------------------- ajustes ----------------------- */

@@ -1,5 +1,9 @@
 # ⛪ Control de Aportes (Iglesia)
 
+📖 **¿Primera vez usándola?** Abre **`Manual de Uso.pdf`** (en esta misma carpeta): es una
+guía simple, con capturas de pantalla reales, paso a paso, pensada para personas que nunca
+han usado la aplicación.
+
 Aplicación web profesional para **registrar y controlar compromisos de aportes**
 durante reuniones de iglesia. Rápida, sin internet, y con todos los cálculos automáticos.
 
