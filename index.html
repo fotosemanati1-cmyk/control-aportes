@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6d28d9">
+<meta name="description" content="Control de compromisos de aportes para campañas de iglesia. Funciona sin internet.">
+<title>Control de Aportes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-192.png">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<!-- ============================ CABECERA ============================ -->
+<header class="cabecera">
+  <div class="cabecera-marca">
+    <img id="cab-logo" src="iconos/logo-iglesia.png" alt="logo">
+    <div>
+      <div id="cab-iglesia" class="cab-iglesia">Mi Iglesia</div>
+      <div id="cab-campana" class="cab-campana">Campaña</div>
+    </div>
+  </div>
+  <div class="cabecera-derecha">
+    <div id="cab-reloj" class="cab-reloj">--:--</div>
+    <button id="btn-tema" class="btn-icono" title="Cambiar tema" aria-label="Cambiar tema">🌙</button>
+  </div>
+</header>
+
+<!-- ============================ VISTAS ============================ -->
+<main id="contenido">
+
+  <!-- ····· DASHBOARD ····· -->
+  <section id="vista-inicio" class="vista">
+    <div class="tarjeta progreso-tarjeta">
+      <div class="progreso-cifras">
+        <div>
+          <div class="etiqueta">Total comprometido</div>
+          <div id="dash-total" class="cifra-grande">$0</div>
+        </div>
+        <div class="alinear-derecha">
+          <div class="etiqueta">Meta</div>
+          <div id="dash-meta" class="cifra-media">$0</div>
+        </div>
+      </div>
+      <div class="barra-progreso"><div id="dash-barra" class="barra-relleno"></div></div>
+      <div class="progreso-pie">
+        <span id="dash-porcentaje" class="badge badge-acento">0%</span>
+        <span id="dash-saldo" class="texto-suave">Faltan $0</span>
+      </div>
+    </div>
+
+    <div class="rejilla-stats">
+      <div class="tarjeta stat"><div class="etiqueta">👥 Miembros</div><div id="dash-sub-miembros" class="cifra-media">$0</div><div id="dash-n-miembros" class="texto-suave">0 personas</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">🤝 Simpatizantes</div><div id="dash-sub-simp" class="cifra-media">$0</div><div id="dash-n-simp" class="texto-suave">0 personas</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">✅ Registrados</div><div id="dash-registrados" class="cifra-media">0</div><div class="texto-suave">con compromiso</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">⏳ Pendientes</div><div id="dash-pendientes" class="cifra-media">0</div><div class="texto-suave">sin compromiso</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">📊 Promedio</div><div id="dash-promedio" class="cifra-media">$0</div><div class="texto-suave">por persona</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">⬆ Mayor</div><div id="dash-mayor" class="cifra-media">$0</div><div id="dash-mayor-nombre" class="texto-suave">—</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">⬇ Menor</div><div id="dash-menor" class="cifra-media">$0</div><div id="dash-menor-nombre" class="texto-suave">—</div></div>
+      <div class="tarjeta stat"><div class="etiqueta">🗓 Fecha</div><div id="dash-fecha" class="cifra-media" style="font-size:1.05rem">—</div><div id="dash-hora" class="texto-suave">—</div></div>
+    </div>
+
+    <div class="fila-botones">
+      <button class="btn btn-primario btn-grande" data-ir="registro">⚡ Registro rápido</button>
+      <button class="btn btn-secundario btn-grande" data-ir="captura">📝 Captura masiva</button>
+    </div>
+  </section>
+
+  <!-- ····· REGISTRO RÁPIDO ····· -->
+  <section id="vista-registro" class="vista oculta">
+    <div class="tarjeta">
+      <h2>⚡ Registro rápido</h2>
+      <p class="texto-suave">Escribe el número de lista y el valor. Enter para guardar.</p>
+      <label class="campo">
+        <span>Número de lista</span>
+        <input id="reg-numero" type="number" inputmode="numeric" min="1" placeholder="Ej: 25" autocomplete="off">
+      </label>
+      <div id="reg-info" class="reg-info oculta">
+        <div id="reg-nombre" class="reg-nombre">—</div>
+        <div class="reg-detalles">
+          <span id="reg-tipo" class="badge">—</span>
+          <span id="reg-grupo" class="badge badge-suave">—</span>
+          <span id="reg-ministerio" class="badge badge-suave">—</span>
+          <span id="reg-estado" class="badge">—</span>
+        </div>
+        <div id="reg-previo" class="reg-previo oculta"></div>
+      </div>
+      <div id="reg-noexiste" class="aviso-error oculta">No existe ese número en la lista.</div>
+      <label class="campo">
+        <span>Valor del compromiso</span>
+        <input id="reg-valor" type="number" inputmode="numeric" min="0" placeholder="Ej: 50000" autocomplete="off">
+      </label>
+      <button id="reg-guardar" class="btn btn-primario btn-grande btn-bloque">💾 Guardar compromiso</button>
+    </div>
+    <div class="tarjeta resumen-mini">
+      <div><span class="etiqueta">Total</span><b id="reg-total">$0</b></div>
+      <div><span class="etiqueta">Avance</span><b id="reg-avance">0%</b></div>
+      <div><span class="etiqueta">Pendientes</span><b id="reg-pend">0</b></div>
+    </div>
+    <button id="btn-nuevo-simpatizante" class="btn btn-secundario btn-bloque">➕ Agregar simpatizante</button>
+  </section>
+
+  <!-- ····· CAPTURA MASIVA ····· -->
+  <section id="vista-captura" class="vista oculta">
+    <div class="tarjeta captura-cabecera">
+      <div class="resumen-mini sin-borde">
+        <div><span class="etiqueta">Total</span><b id="cap-total">$0</b></div>
+        <div><span class="etiqueta">Avance</span><b id="cap-avance">0%</b></div>
+        <div><span class="etiqueta">Registrados</span><b id="cap-reg">0</b></div>
+      </div>
+      <div class="barra-progreso delgada"><div id="cap-barra" class="barra-relleno"></div></div>
+      <input id="cap-buscar" type="search" class="buscador" placeholder="🔎 Filtrar por nombre o número...">
+    </div>
+    <div class="tarjeta sin-relleno">
+      <table class="tabla-captura">
+        <thead><tr><th>N°</th><th>Nombre</th><th class="col-valor">Compromiso</th></tr></thead>
+        <tbody id="cap-cuerpo"></tbody>
+      </table>
+    </div>
+    <p class="texto-suave centrado">Enter = guardar y pasar al siguiente · Los cambios se guardan solos</p>
+  </section>
+
+  <!-- ····· MIEMBROS ····· -->
+  <section id="vista-miembros" class="vista oculta">
+    <div class="tarjeta">
+      <div class="fila-entre">
+        <h2>👥 Miembros</h2>
+        <button id="btn-agregar-miembro" class="btn btn-primario">➕ Agregar</button>
+      </div>
+      <input id="mie-buscar" type="search" class="buscador" placeholder="🔎 Buscar por número, nombre, grupo, ministerio, teléfono...">
+      <div id="mie-filtros" class="chips">
+        <button class="chip activo" data-filtro="todos">Todos</button>
+        <button class="chip" data-filtro="miembros">Miembros</button>
+        <button class="chip" data-filtro="simpatizantes">Simpatizantes</button>
+        <button class="chip" data-filtro="con">Con compromiso</button>
+        <button class="chip" data-filtro="sin">Pendientes</button>
+      </div>
+      <div class="fila-botones-mini">
+        <button id="btn-importar" class="btn btn-suave">📥 Importar Excel/CSV</button>
+        <input id="input-importar" type="file" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+    </div>
+    <div class="tarjeta sin-relleno">
+      <div class="tabla-scroll">
+        <table class="tabla-miembros">
+          <thead><tr><th>N°</th><th>Nombre</th><th>Tipo</th><th>Grupo</th><th>Ministerio</th><th>Teléfono</th><th>Estado</th><th>Compromiso</th><th>Fecha</th><th></th></tr></thead>
+          <tbody id="mie-cuerpo"></tbody>
+        </table>
+      </div>
+      <div id="mie-vacio" class="vacio oculta">No hay personas que coincidan.</div>
+    </div>
+  </section>
+
+  <!-- ····· REPORTES ····· -->
+  <section id="vista-reportes" class="vista oculta">
+    <div class="tarjeta">
+      <h2>📈 Reportes</h2>
+      <div class="chips" id="rep-tabs">
+        <button class="chip activo" data-rep="resumen">Resumen</button>
+        <button class="chip" data-rep="listado">Listado</button>
+        <button class="chip" data-rep="pendientes">Pendientes</button>
+        <button class="chip" data-rep="compromisos">Compromisos</button>
+        <button class="chip" data-rep="simpatizantes">Simpatizantes</button>
+        <button class="chip" data-rep="grupos">Por grupo</button>
+        <button class="chip" data-rep="ministerios">Por ministerio</button>
+        <button class="chip" data-rep="top">Top 10</button>
+        <button class="chip" data-rep="historial">Historial</button>
+      </div>
+      <div class="fila-botones-mini">
+        <button id="rep-excel" class="btn btn-suave">📊 Excel</button>
+        <button id="rep-csv" class="btn btn-suave">📄 CSV</button>
+        <button id="rep-imprimir" class="btn btn-suave">🖨 Imprimir / PDF</button>
+      </div>
+    </div>
+    <div id="rep-contenido" class="tarjeta"></div>
+  </section>
+
+  <!-- ····· AJUSTES ····· -->
+  <section id="vista-ajustes" class="vista oculta">
+    <div class="tarjeta">
+      <h2>⚙️ Configuración</h2>
+      <label class="campo"><span>Nombre de la iglesia</span><input id="cfg-iglesia" type="text"></label>
+      <label class="campo"><span>Nombre de la campaña</span><input id="cfg-campana" type="text"></label>
+      <label class="campo"><span>Meta económica</span><input id="cfg-meta" type="number" inputmode="numeric" min="0"></label>
+      <label class="campo"><span>Símbolo de moneda</span><input id="cfg-moneda" type="text" maxlength="4" placeholder="$"></label>
+      <label class="campo"><span>Nombre del operador (para el historial)</span><input id="cfg-operador" type="text" placeholder="Ej: Tesorero"></label>
+      <label class="campo"><span>Color principal</span><input id="cfg-color" type="color" value="#6d28d9"></label>
+      <label class="campo"><span>Logo de la iglesia</span><input id="cfg-logo" type="file" accept="image/*"></label>
+      <div id="cfg-logo-previa" class="logo-previa oculta"><img id="cfg-logo-img" alt="logo"><button id="cfg-logo-quitar" class="btn btn-suave">Quitar logo</button></div>
+      <button id="cfg-guardar" class="btn btn-primario btn-bloque">💾 Guardar configuración</button>
+    </div>
+    <div class="tarjeta">
+      <h2>🛟 Copias de seguridad</h2>
+      <p class="texto-suave">El respaldo incluye todo: miembros, compromisos, historial y configuración.</p>
+      <div class="fila-botones-mini">
+        <button id="bk-exportar" class="btn btn-suave">⬇ Exportar respaldo</button>
+        <button id="bk-importar" class="btn btn-suave">⬆ Restaurar respaldo</button>
+        <input id="bk-archivo" type="file" accept=".json" hidden>
+      </div>
+    </div>
+    <div class="tarjeta zona-peligro">
+      <h2>⚠️ Zona delicada</h2>
+      <button id="btn-nueva-campana" class="btn btn-peligro-suave btn-bloque">🔄 Iniciar campaña nueva (borra compromisos, conserva miembros)</button>
+      <button id="btn-borrar-todo" class="btn btn-peligro btn-bloque">🗑 Borrar TODOS los datos</button>
+    </div>
+    <p class="texto-suave centrado" id="version-app">Control de Aportes v1.0 · Funciona sin internet</p>
+  </section>
+</main>
+
+<!-- ============================ NAVEGACIÓN ============================ -->
+<nav class="navegacion">
+  <button class="nav-btn activo" data-vista="inicio"><span>🏠</span>Inicio</button>
+  <button class="nav-btn" data-vista="registro"><span>⚡</span>Registro</button>
+  <button class="nav-btn" data-vista="captura"><span>📝</span>Captura</button>
+  <button class="nav-btn" data-vista="miembros"><span>👥</span>Miembros</button>
+  <button class="nav-btn" data-vista="reportes"><span>📈</span>Reportes</button>
+  <button class="nav-btn" data-vista="ajustes"><span>⚙️</span>Ajustes</button>
+</nav>
+
+<!-- ============================ MODALES ============================ -->
+<div id="fondo-modal" class="fondo-modal oculta">
+
+  <!-- Modal miembro (agregar / editar) -->
+  <div id="modal-miembro" class="modal oculta">
+    <h3 id="mm-titulo">Agregar persona</h3>
+    <label class="campo"><span>Número</span><input id="mm-numero" type="number" inputmode="numeric" min="1"></label>
+    <label class="campo"><span>Nombre *</span><input id="mm-nombre" type="text" autocomplete="off"></label>
+    <label class="campo"><span>Teléfono</span><input id="mm-telefono" type="tel" autocomplete="off"></label>
+    <label class="campo"><span>Grupo</span><input id="mm-grupo" type="text" autocomplete="off"></label>
+    <label class="campo"><span>Ministerio</span><input id="mm-ministerio" type="text" autocomplete="off"></label>
+    <div class="campo-doble">
+      <label class="campo"><span>Tipo</span>
+        <select id="mm-tipo"><option value="miembro">Miembro</option><option value="simpatizante">Simpatizante</option></select>
+      </label>
+      <label class="campo"><span>Estado</span>
+        <select id="mm-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
+      </label>
+    </div>
+    <label class="campo"><span>Observaciones</span><textarea id="mm-observaciones" rows="2"></textarea></label>
+    <label class="campo oculta" id="mm-campo-valor"><span>Valor del compromiso (opcional)</span><input id="mm-valor" type="number" inputmode="numeric" min="0"></label>
+    <div id="mm-error" class="aviso-error oculta"></div>
+    <div class="fila-botones">
+      <button id="mm-cancelar" class="btn btn-suave">Cancelar</button>
+      <button id="mm-guardar" class="btn btn-primario">💾 Guardar</button>
+    </div>
+  </div>
+
+  <!-- Modal confirmación -->
+  <div id="modal-confirmar" class="modal oculta">
+    <h3 id="mc-titulo">¿Confirmar?</h3>
+    <p id="mc-mensaje" class="texto-suave"></p>
+    <div id="mc-botones" class="botones-columna"></div>
+  </div>
+
+  <!-- Modal historial -->
+  <div id="modal-historial" class="modal oculta">
+    <h3 id="mh-titulo">📄 Historial</h3>
+    <div id="mh-lista" class="historial-lista"></div>
+    <button id="mh-cerrar" class="btn btn-suave btn-bloque">Cerrar</button>
+  </div>
+
+  <!-- Modal resultado importación -->
+  <div id="modal-importar" class="modal oculta">
+    <h3>📥 Importar lista</h3>
+    <div id="mi-resumen"></div>
+    <div id="mi-avisos" class="historial-lista"></div>
+    <div class="fila-botones">
+      <button id="mi-cancelar" class="btn btn-suave">Cancelar</button>
+      <button id="mi-confirmar" class="btn btn-primario">Importar válidos</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<!-- Área de impresión -->
+<div id="area-impresion" class="solo-impresion"></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/utilidades.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
