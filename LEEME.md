@@ -23,12 +23,12 @@ Doble clic en **`Abrir Control de Aportes.bat`**
 | ⚡ **Registro** | Modo culto: escribes el **número** → aparece la persona → escribes el **valor** → Enter. Todo en segundos, vuelve solo al campo número. |
 | 📝 **Captura** | **Modo captura masiva**: tabla con toda la lista; escribes valores y Enter pasa al siguiente. Totales en vivo. Ideal para 50-100+ personas. |
 | 👥 **Miembros** | Administración completa: agregar, editar, eliminar (con confirmación y opción de conservar historial), búsqueda en vivo, filtros e **importar Excel/CSV**. |
-| 📈 **Reportes** | Resumen, listado, pendientes, compromisos, simpatizantes, por grupo, por ministerio, Top 10, historial. Con gráficas. Exporta **Excel, CSV, Imprimir/PDF**. |
+| 📈 **Reportes** | Resumen, listado, pendientes, compromisos, simpatizantes, Top 10, historial. Con gráficas. Exporta **Excel, CSV, Imprimir/PDF**. |
 | ⚙️ **Ajustes** | Iglesia, campaña, meta, moneda, operador, color, logo, modo claro/oscuro, **respaldos** y zona delicada. |
 
 ## 📥 Importar tu lista desde Excel
 Columnas reconocidas (la primera fila debe ser el encabezado):
-`Número | Nombre | Teléfono | Grupo | Ministerio | Observaciones`
+`Número | Nombre | Teléfono | Observaciones`
 - Solo **Nombre** es obligatoria.
 - Números repetidos o vacíos: se avisa y se asigna número automático.
 

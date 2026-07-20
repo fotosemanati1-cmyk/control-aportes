@@ -87,8 +87,6 @@
         <div id="reg-nombre" class="reg-nombre">—</div>
         <div class="reg-detalles">
           <span id="reg-tipo" class="badge">—</span>
-          <span id="reg-grupo" class="badge badge-suave">—</span>
-          <span id="reg-ministerio" class="badge badge-suave">—</span>
           <span id="reg-estado" class="badge">—</span>
         </div>
         <div id="reg-previo" class="reg-previo oculta"></div>
@@ -160,7 +158,7 @@
         <h2>👥 Miembros</h2>
         <button id="btn-agregar-miembro" class="btn btn-primario">➕ Agregar</button>
       </div>
-      <input id="mie-buscar" type="search" class="buscador" placeholder="🔎 Buscar por número, nombre, grupo, ministerio, teléfono...">
+      <input id="mie-buscar" type="search" class="buscador" placeholder="🔎 Buscar por número, nombre o teléfono...">
       <div id="mie-filtros" class="chips">
         <button class="chip activo" data-filtro="todos">Todos</button>
         <button class="chip" data-filtro="miembros">Miembros</button>
@@ -176,7 +174,7 @@
     <div class="tarjeta sin-relleno">
       <div class="tabla-scroll">
         <table class="tabla-miembros">
-          <thead><tr><th>N°</th><th>Nombre</th><th>Tipo</th><th>Grupo</th><th>Ministerio</th><th>Teléfono</th><th>Estado</th><th>Compromiso</th><th>Fecha</th><th></th></tr></thead>
+          <thead><tr><th>N°</th><th>Nombre</th><th>Tipo</th><th>Teléfono</th><th>Estado</th><th>Compromiso</th><th>Fecha</th><th></th></tr></thead>
           <tbody id="mie-cuerpo"></tbody>
         </table>
       </div>
@@ -194,8 +192,6 @@
         <button class="chip" data-rep="pendientes">Pendientes</button>
         <button class="chip" data-rep="compromisos">Compromisos</button>
         <button class="chip" data-rep="simpatizantes">Simpatizantes</button>
-        <button class="chip" data-rep="grupos">Por grupo</button>
-        <button class="chip" data-rep="ministerios">Por ministerio</button>
         <button class="chip" data-rep="top">Top 10</button>
         <button class="chip" data-rep="historial">Historial</button>
       </div>
@@ -262,10 +258,6 @@
       <select id="mm-tipo"><option value="miembro">Miembro</option><option value="simpatizante">Simpatizante</option></select>
     </label>
     <label class="campo campo-avanzado"><span>Teléfono</span><input id="mm-telefono" type="tel" autocomplete="off"></label>
-    <div class="campo-doble campo-avanzado">
-      <label class="campo"><span>Grupo</span><input id="mm-grupo" type="text" autocomplete="off"></label>
-      <label class="campo"><span>Ministerio</span><input id="mm-ministerio" type="text" autocomplete="off"></label>
-    </div>
     <label class="campo campo-avanzado"><span>Estado</span>
       <select id="mm-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
     </label>

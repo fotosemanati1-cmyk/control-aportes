@@ -103,8 +103,6 @@ function mostrarInfoRegistro(m, huboTexto) {
   $("#reg-nombre").textContent = m.numero + " · " + m.nombre;
   $("#reg-tipo").textContent = m.tipo === "miembro" ? "Miembro" : "Simpatizante";
   $("#reg-tipo").className = "badge " + (m.tipo === "miembro" ? "badge-acento" : "badge-suave");
-  $("#reg-grupo").textContent = m.grupo || "Sin grupo";
-  $("#reg-ministerio").textContent = m.ministerio || "Sin ministerio";
   $("#reg-estado").textContent = m.estado === "activo" ? "Activo" : "Inactivo";
   $("#reg-estado").className = "badge " + (m.estado === "activo" ? "badge-exito" : "badge-error");
   const tiene = Datos.tieneCompromiso(m.id);
@@ -257,7 +255,7 @@ function pintarCaptura() {
     return `<tr data-id="${m.id}" class="${c ? "guardada" : ""}">
       <td class="num">${m.numero}</td>
       <td><div class="nombre-cap">${E(m.nombre)}</div>
-          <div class="tipo-cap">${m.tipo === "miembro" ? (E(m.grupo) || "Miembro") : "Simpatizante"}</div></td>
+          <div class="tipo-cap">${m.tipo === "miembro" ? "Miembro" : "Simpatizante"}</div></td>
       <td class="col-valor"><input type="number" inputmode="numeric" min="0"
             value="${c ? c.valor : ""}" placeholder="—" aria-label="Compromiso de ${E(m.nombre)}"></td>
     </tr>`;
@@ -327,8 +325,6 @@ function coincideBusqueda(m, texto) {
   const t = texto.toLowerCase();
   return String(m.numero).includes(t) ||
     m.nombre.toLowerCase().includes(t) ||
-    (m.grupo || "").toLowerCase().includes(t) ||
-    (m.ministerio || "").toLowerCase().includes(t) ||
     (m.telefono || "").toLowerCase().includes(t) ||
     m.tipo.includes(t) || m.estado.includes(t);
 }
@@ -356,8 +352,6 @@ function pintarMiembros() {
       <td><b>${m.numero}</b></td>
       <td>${E(m.nombre)}</td>
       <td><span class="badge ${m.tipo === "miembro" ? "badge-acento" : "badge-suave"}">${m.tipo === "miembro" ? "Miembro" : "Simp."}</span></td>
-      <td>${E(m.grupo) || "—"}</td>
-      <td>${E(m.ministerio) || "—"}</td>
       <td>${E(m.telefono) || "—"}</td>
       <td><span class="badge ${m.estado === "activo" ? "badge-exito" : "badge-error"}">${m.estado}</span></td>
       <td class="derecha">${c ? "<b>" + Util.moneda(c.valor) + "</b>" : "—"}</td>
@@ -416,14 +410,12 @@ function abrirModalMiembro(id, tipoInicial) {
   $("#mm-numero").value = m ? m.numero : Datos.siguienteNumero();
   $("#mm-nombre").value = m ? m.nombre : "";
   $("#mm-telefono").value = m ? m.telefono : "";
-  $("#mm-grupo").value = m ? m.grupo : "";
-  $("#mm-ministerio").value = m ? m.ministerio : "";
   $("#mm-tipo").value = m ? m.tipo : (tipoInicial || "miembro");
   $("#mm-estado").value = m ? m.estado : "activo";
   $("#mm-observaciones").value = m ? m.observaciones : "";
   $("#mm-valor").value = "";
   $("#mm-campo-valor").classList.toggle("oculta", !!m); // valor solo al crear
-  // al AGREGAR se ocultan los campos avanzados (teléfono, grupo, ministerio, estado);
+  // al AGREGAR se ocultan los campos avanzados (teléfono, estado);
   // al EDITAR sí se muestran para poder corregirlos
   $$("#modal-miembro .campo-avanzado").forEach(c => c.classList.toggle("oculta", !m));
   $("#mm-error").classList.add("oculta");
@@ -437,8 +429,6 @@ $("#mm-guardar").addEventListener("click", () => {
     numero: $("#mm-numero").value,
     nombre: $("#mm-nombre").value,
     telefono: $("#mm-telefono").value,
-    grupo: $("#mm-grupo").value,
-    ministerio: $("#mm-ministerio").value,
     tipo: $("#mm-tipo").value,
     estado: $("#mm-estado").value,
     observaciones: $("#mm-observaciones").value,
@@ -546,8 +536,6 @@ $("#input-importar").addEventListener("change", async e => {
   const iNom = col(["nombre", "nombres"]);
   if (iNom < 0) { toast("No encuentro la columna 'Nombre' en el archivo", "error"); return; }
   const iTel = col(["telefono", "teléfono", "tel", "celular"]);
-  const iGru = col(["grupo"]);
-  const iMin = col(["ministerio"]);
   const iObs = col(["observaciones", "observacion", "obs", "notas"]);
 
   const avisos = [];
@@ -568,8 +556,6 @@ $("#input-importar").addEventListener("change", async e => {
     validos.push({
       numero, nombre,
       telefono: iTel >= 0 ? String(f[iTel] ?? "").trim() : "",
-      grupo: iGru >= 0 ? String(f[iGru] ?? "").trim() : "",
-      ministerio: iMin >= 0 ? String(f[iMin] ?? "").trim() : "",
       observaciones: iObs >= 0 ? String(f[iObs] ?? "").trim() : "",
       tipo: "miembro", estado: "activo",
     });
@@ -614,9 +600,9 @@ function datosReporte() {
   const activos = Datos.miembros.filter(m => m.estado === "activo");
   const conValor = m => (Datos.compromisos[m.id] ? Datos.compromisos[m.id].valor : null);
   const filaPersona = m => [m.numero, m.nombre, m.tipo === "miembro" ? "Miembro" : "Simpatizante",
-    m.grupo, m.ministerio, m.telefono, m.estado,
+    m.telefono, m.estado,
     conValor(m) ?? "", conValor(m) !== null ? Util.fechaCorta(Datos.compromisos[m.id].fecha) : ""];
-  const cab = ["N°", "Nombre", "Tipo", "Grupo", "Ministerio", "Teléfono", "Estado", "Compromiso", "Fecha"];
+  const cab = ["N°", "Nombre", "Tipo", "Teléfono", "Estado", "Compromiso", "Fecha"];
 
   switch (repActual) {
     case "resumen":
@@ -639,18 +625,6 @@ function datosReporte() {
       return { titulo: "Compromisos registrados", filas: [cab, ...activos.filter(m => conValor(m) !== null).sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
     case "simpatizantes":
       return { titulo: "Simpatizantes", filas: [cab, ...Datos.miembros.filter(m => m.tipo === "simpatizante").sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
-    case "grupos": {
-      const filas = [["Grupo", "Personas", "Con compromiso", "Total"]];
-      agruparPor(activos, m => m.grupo || "(sin grupo)").forEach(g =>
-        filas.push([g.clave, g.lista.length, g.lista.filter(m => conValor(m) !== null).length, g.total]));
-      return { titulo: "Por grupo", filas };
-    }
-    case "ministerios": {
-      const filas = [["Ministerio", "Personas", "Con compromiso", "Total"]];
-      agruparPor(activos, m => m.ministerio || "(sin ministerio)").forEach(g =>
-        filas.push([g.clave, g.lista.length, g.lista.filter(m => conValor(m) !== null).length, g.total]));
-      return { titulo: "Por ministerio", filas };
-    }
     case "top": {
       const top = activos.filter(m => conValor(m) !== null)
         .sort((a, b) => conValor(b) - conValor(a)).slice(0, 10);
@@ -665,18 +639,6 @@ function datosReporte() {
           [Util.fechaHora(h.fecha), h.numero, h.nombre, h.accion, h.valor ?? "", h.usuario, h.observaciones]),
       ]};
   }
-}
-
-function agruparPor(lista, fnClave) {
-  const mapa = new Map();
-  for (const m of lista) {
-    const clave = fnClave(m);
-    if (!mapa.has(clave)) mapa.set(clave, { clave, lista: [], total: 0 });
-    const g = mapa.get(clave);
-    g.lista.push(m);
-    g.total += Datos.compromisos[m.id] ? Datos.compromisos[m.id].valor : 0;
-  }
-  return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
 }
 
 function pintarReporte() {
@@ -694,9 +656,6 @@ function pintarReporte() {
       <div class="rep-kpi"><span class="etiqueta">Promedio</span><b>${Util.moneda(s.promedio)}</b></div>
     </div>
     <canvas id="rep-canvas" class="rep-grafica" width="640" height="320"></canvas>`;
-  }
-  if (repActual === "grupos" || repActual === "ministerios") {
-    html += `<canvas id="rep-canvas" class="rep-grafica" width="640" height="320"></canvas>`;
   }
 
   const esNumerica = (celda, j, fila0) => typeof celda === "number" ||
@@ -727,16 +686,8 @@ function dibujarGrafica(canvas) {
   const textoCol = estilo.getPropertyValue("--texto-suave").trim() || "#666";
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  let datosG;
-  if (repActual === "resumen") {
-    const s = Datos.estadisticas();
-    datosG = [["Miembros", s.subMiembros], ["Simpatizantes", s.subSimpatizantes], ["Meta", s.meta]];
-  } else {
-    const activos = Datos.miembros.filter(m => m.estado === "activo");
-    const grupos = agruparPor(activos, m =>
-      (repActual === "grupos" ? m.grupo || "(sin grupo)" : m.ministerio || "(sin ministerio)")).slice(0, 8);
-    datosG = grupos.map(g => [g.clave, g.total]);
-  }
+  const s = Datos.estadisticas();
+  const datosG = [["Miembros", s.subMiembros], ["Simpatizantes", s.subSimpatizantes], ["Meta", s.meta]];
   if (!datosG.length) return;
 
   const max = Math.max(...datosG.map(d => d[1]), 1);
