@@ -19,7 +19,8 @@ Doble clic en **`Abrir Control de Aportes.bat`**
 ## 🧭 Módulos
 | Pestaña | Qué hace |
 |---|---|
-| 🏠 **Inicio** | Dashboard: meta, total, subtotales (miembros/simpatizantes), registrados, pendientes, promedio, mayor/menor, % de avance, barra, fecha/hora. |
+| 📂 **Actividades** | Barra arriba para cambiar de actividad. Puedes crear varias de 3 tipos: **Aportes** 💰 (dinero prometido y pagado), **Ventas** 🧁 (productos con precio y cantidad) y **Materiales** 🧱 (donaciones en especie con cantidad/unidad y valor estimado opcional). Crear/renombrar/borrar desde Ajustes. La lista de personas se comparte entre todas. |
+| 🏠 **Inicio** | Dashboard: meta, total, subtotales (miembros/simpatizantes), registrados, pendientes, promedio, mayor/menor, % de avance, barra, fecha/hora. Se adapta al tipo de actividad. |
 | ⚡ **Registro** | Dos modos: **📋 Compromiso** (lo que la persona promete) y **💰 Pago** (lo que va entregando; acepta abonos parciales y muestra compromiso/pagado/saldo). Busca por número o nombre. Botón para anular el último pago. |
 | 📝 **Captura** | **Modo captura masiva**: tabla con toda la lista; escribes valores y Enter pasa al siguiente. Totales en vivo. Ideal para 50-100+ personas. |
 | 👥 **Miembros** | Administración completa: agregar, editar, eliminar (con confirmación y opción de conservar historial), búsqueda en vivo, filtros e **importar Excel/CSV**. |

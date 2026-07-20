@@ -28,6 +28,16 @@
   </div>
 </header>
 
+<!-- ============================ BARRA DE ACTIVIDAD ============================ -->
+<div class="barra-actividad">
+  <button id="btn-actividad" class="btn-actividad">
+    <span id="act-ico">💰</span>
+    <span id="act-nombre-bar" class="act-nombre-bar">Actividad</span>
+    <span id="act-tipo-bar" class="badge badge-suave">Aportes</span>
+    <span class="flecha">▾</span>
+  </button>
+</div>
+
 <!-- ============================ VISTAS ============================ -->
 <main id="contenido">
 
@@ -81,10 +91,10 @@
     <div class="tarjeta">
       <h2>⚡ Registro rápido</h2>
       <div class="toggle-modo">
-        <button id="modo-compromiso" class="modo-btn activo">📋 Compromiso</button>
-        <button id="modo-pago" class="modo-btn">💰 Pago</button>
+        <button id="modo-a" class="modo-btn activo">📋 Compromiso</button>
+        <button id="modo-b" class="modo-btn">💰 Pago</button>
       </div>
-      <p class="texto-suave">Busca por número o por nombre, luego el valor. Enter para guardar.</p>
+      <p class="texto-suave" id="reg-ayuda">Busca por número o por nombre, luego el valor. Enter para guardar.</p>
       <label class="campo">
         <span>Número de lista</span>
         <input id="reg-numero" type="number" inputmode="numeric" min="1" placeholder="Ej: 25" autocomplete="off">
@@ -104,10 +114,25 @@
         <button id="reg-deshacer-pago" class="btn btn-suave oculta">↩ Anular último pago</button>
       </div>
       <div id="reg-noexiste" class="aviso-error oculta">No existe ese número en la lista.</div>
-      <label class="campo">
-        <span id="reg-valor-etiqueta">Valor del compromiso</span>
-        <input id="reg-valor" type="number" inputmode="numeric" min="0" placeholder="Ej: 50000" autocomplete="off">
-      </label>
+
+      <!-- bloque de VALOR (dinero): aportes y pagos -->
+      <div id="reg-valor-bloque">
+        <label class="campo">
+          <span id="reg-valor-etiqueta">Valor del compromiso</span>
+          <input id="reg-valor" type="number" inputmode="numeric" min="0" placeholder="Ej: 50000" autocomplete="off">
+        </label>
+      </div>
+
+      <!-- bloque de PRODUCTOS (cantidades): ventas y materiales -->
+      <div id="reg-grid-bloque" class="oculta">
+        <div id="reg-grid" class="reg-grid"></div>
+        <div class="reg-grid-total">
+          <span id="reg-grid-total-lbl">Total del pedido</span>
+          <b id="reg-grid-total">$0</b>
+        </div>
+        <div id="reg-grid-vacio" class="aviso-error oculta">Esta actividad no tiene productos. Créalos en Ajustes.</div>
+      </div>
+
       <button id="reg-guardar" class="btn btn-primario btn-grande btn-bloque">💾 Guardar compromiso</button>
     </div>
     <div class="tarjeta resumen-mini">
@@ -205,6 +230,7 @@
         <button class="chip" data-rep="listado">Listado</button>
         <button class="chip" data-rep="pendientes">Pendientes</button>
         <button class="chip" data-rep="compromisos">Compromisos</button>
+        <button class="chip rep-solo-productos" data-rep="productos">Productos</button>
         <button class="chip" data-rep="pagos">Pagos</button>
         <button class="chip" data-rep="deudores">Deudores</button>
         <button class="chip" data-rep="simpatizantes">Simpatizantes</button>
@@ -222,11 +248,31 @@
 
   <!-- ····· AJUSTES ····· -->
   <section id="vista-ajustes" class="vista oculta">
+
     <div class="tarjeta">
-      <h2>⚙️ Configuración</h2>
+      <div class="fila-entre">
+        <h2>📂 Actividades</h2>
+        <button id="btn-abrir-actividades" class="btn btn-primario">Administrar</button>
+      </div>
+      <p class="texto-suave">Actividad actual: <b id="cfg-act-actual">—</b></p>
+      <label class="campo"><span>Nombre de la actividad</span><input id="cfg-campana" type="text"></label>
+      <label class="campo"><span id="cfg-meta-lbl">Meta (opcional)</span><input id="cfg-meta" type="number" inputmode="numeric" min="0"></label>
+      <button id="cfg-act-guardar" class="btn btn-primario btn-bloque">💾 Guardar actividad</button>
+    </div>
+
+    <!-- productos: solo ventas / materiales -->
+    <div id="tarjeta-productos" class="tarjeta oculta">
+      <div class="fila-entre">
+        <h2 id="prod-titulo">🧁 Productos</h2>
+        <button id="btn-agregar-producto" class="btn btn-primario">➕ Agregar</button>
+      </div>
+      <p class="texto-suave" id="prod-ayuda">Define los productos con su precio.</p>
+      <div id="lista-productos" class="lista-productos"></div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>⚙️ Configuración general</h2>
       <label class="campo"><span>Nombre de la iglesia</span><input id="cfg-iglesia" type="text"></label>
-      <label class="campo"><span>Nombre de la campaña</span><input id="cfg-campana" type="text"></label>
-      <label class="campo"><span>Meta económica</span><input id="cfg-meta" type="number" inputmode="numeric" min="0"></label>
       <label class="campo"><span>Símbolo de moneda</span><input id="cfg-moneda" type="text" maxlength="4" placeholder="$"></label>
       <label class="campo"><span>Nombre del operador (para el historial)</span><input id="cfg-operador" type="text" placeholder="Ej: Tesorero"></label>
       <label class="campo"><span>Color principal</span><input id="cfg-color" type="color" value="#6d28d9"></label>
@@ -245,10 +291,10 @@
     </div>
     <div class="tarjeta zona-peligro">
       <h2>⚠️ Zona delicada</h2>
-      <button id="btn-nueva-campana" class="btn btn-peligro-suave btn-bloque">🔄 Iniciar campaña nueva (borra compromisos, conserva miembros)</button>
+      <button id="btn-nueva-campana" class="btn btn-peligro-suave btn-bloque">🔄 Reiniciar esta actividad (borra sus registros, conserva miembros y productos)</button>
       <button id="btn-borrar-todo" class="btn btn-peligro btn-bloque">🗑 Borrar TODOS los datos</button>
     </div>
-    <p class="texto-suave centrado" id="version-app">Control de Aportes v1.0 · Funciona sin internet</p>
+    <p class="texto-suave centrado" id="version-app">Control de Aportes v2.0 · Funciona sin internet</p>
   </section>
 </main>
 
@@ -305,6 +351,48 @@
     <div class="fila-botones">
       <button id="mi-cancelar" class="btn btn-suave">Cancelar</button>
       <button id="mi-confirmar" class="btn btn-primario">Importar válidos</button>
+    </div>
+  </div>
+
+  <!-- Modal lista de actividades -->
+  <div id="modal-actividades" class="modal oculta">
+    <h3>📂 Actividades</h3>
+    <p class="texto-suave">Toca una para cambiarte a ella.</p>
+    <div id="lista-actividades" class="lista-act"></div>
+    <button id="btn-crear-actividad" class="btn btn-primario btn-bloque">➕ Nueva actividad</button>
+    <button id="act-cerrar" class="btn btn-suave btn-bloque">Cerrar</button>
+  </div>
+
+  <!-- Modal crear / renombrar actividad -->
+  <div id="modal-actividad-form" class="modal oculta">
+    <h3 id="af-titulo">Nueva actividad</h3>
+    <label class="campo"><span>Nombre *</span><input id="af-nombre" type="text" placeholder="Ej: Venta de Pasteles" autocomplete="off"></label>
+    <label class="campo" id="af-campo-tipo"><span>Tipo de actividad</span>
+      <select id="af-tipo">
+        <option value="aportes">💰 Aportes / Donaciones (dinero)</option>
+        <option value="ventas">🧁 Ventas (productos con precio)</option>
+        <option value="materiales">🧱 Materiales (donaciones en especie)</option>
+      </select>
+    </label>
+    <p id="af-nota" class="texto-suave"></p>
+    <label class="campo"><span id="af-meta-lbl">Meta (opcional)</span><input id="af-meta" type="number" inputmode="numeric" min="0"></label>
+    <div id="af-error" class="aviso-error oculta"></div>
+    <div class="fila-botones">
+      <button id="af-cancelar" class="btn btn-suave">Cancelar</button>
+      <button id="af-guardar" class="btn btn-primario">💾 Guardar</button>
+    </div>
+  </div>
+
+  <!-- Modal producto -->
+  <div id="modal-producto" class="modal oculta">
+    <h3 id="pf-titulo">Producto</h3>
+    <label class="campo"><span>Nombre *</span><input id="pf-nombre" type="text" placeholder="Ej: Pastel de pollo" autocomplete="off"></label>
+    <label class="campo"><span id="pf-precio-lbl">Precio</span><input id="pf-precio" type="number" inputmode="numeric" min="0" placeholder="Ej: 10000"></label>
+    <label class="campo" id="pf-campo-unidad"><span>Unidad (ej: bolsa, unidad, m³)</span><input id="pf-unidad" type="text" autocomplete="off"></label>
+    <div id="pf-error" class="aviso-error oculta"></div>
+    <div class="fila-botones">
+      <button id="pf-cancelar" class="btn btn-suave">Cancelar</button>
+      <button id="pf-guardar" class="btn btn-primario">💾 Guardar</button>
     </div>
   </div>
 </div>

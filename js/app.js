@@ -1,10 +1,9 @@
 /* ============================================================
-   app.js — Interfaz y eventos
-   Conecta la capa de datos (datos.js) con las vistas.
+   app.js — Interfaz y eventos (consciente de ACTIVIDADES)
+   Tipos: aportes (dinero) · ventas (productos $) · materiales (especie)
    ============================================================ */
 "use strict";
 
-/* ----------------------- ayudantes ----------------------- */
 const $ = sel => document.querySelector(sel);
 const $$ = sel => Array.from(document.querySelectorAll(sel));
 const E = Util.escaparHTML;
@@ -18,6 +17,14 @@ function toast(mensaje, tipo = "") {
   setTimeout(() => t.remove(), 2200);
 }
 
+const ICONO_TIPO = { aportes: "💰", ventas: "🧁", materiales: "🧱" };
+const NOMBRE_TIPO = { aportes: "Aportes", ventas: "Ventas", materiales: "Materiales" };
+function tipoAct() { return Datos.actividadActiva().tipo; }
+function esMateriales() { return tipoAct() === "materiales"; }
+
+/** Formatea dinero; en materiales antepone ≈ (valor estimado). */
+function money(v) { return (esMateriales() ? "≈ " : "") + Util.moneda(v); }
+
 /* ----------------------- navegación ----------------------- */
 let vistaActual = "inicio";
 
@@ -27,26 +34,33 @@ function irA(vista) {
   $("#vista-" + vista).classList.remove("oculta");
   $$(".nav-btn").forEach(b => b.classList.toggle("activo", b.dataset.vista === vista));
   if (vista === "inicio") pintarDashboard();
-  if (vista === "registro") { pintarMiniResumen(); setTimeout(() => $("#reg-numero").focus(), 60); }
+  if (vista === "registro") { prepararRegistro(); pintarMiniResumen(); setTimeout(() => $("#reg-numero").focus(), 60); }
   if (vista === "captura") pintarCaptura();
   if (vista === "miembros") pintarMiembros();
   if (vista === "reportes") pintarReporte();
   if (vista === "ajustes") pintarAjustes();
   window.scrollTo({ top: 0 });
 }
-
 $$(".nav-btn").forEach(b => b.addEventListener("click", () => irA(b.dataset.vista)));
 $$("[data-ir]").forEach(b => b.addEventListener("click", () => irA(b.dataset.ir)));
 
-/* ----------------------- tema y cabecera ----------------------- */
+/* ----------------------- tema, cabecera, barra de actividad ----------------------- */
 function aplicarTema() {
   const cfg = Datos.config;
   document.documentElement.dataset.tema = cfg.tema;
   document.documentElement.style.setProperty("--acento", cfg.color || "#6d28d9");
   $("#btn-tema").textContent = cfg.tema === "oscuro" ? "☀️" : "🌙";
   $("#cab-iglesia").textContent = cfg.iglesia;
-  $("#cab-campana").textContent = cfg.campana;
   $("#cab-logo").src = cfg.logo || "iconos/logo-iglesia.png";
+  pintarBarraActividad();
+}
+
+function pintarBarraActividad() {
+  const a = Datos.actividadActiva();
+  $("#cab-campana").textContent = a.nombre;
+  $("#act-nombre-bar").textContent = a.nombre;
+  $("#act-ico").textContent = ICONO_TIPO[a.tipo];
+  $("#act-tipo-bar").textContent = NOMBRE_TIPO[a.tipo];
 }
 
 $("#btn-tema").addEventListener("click", () => {
@@ -63,59 +77,275 @@ function tictac() {
 }
 setInterval(tictac, 1000);
 
+/* ----------------------- actividades ----------------------- */
+$("#btn-actividad").addEventListener("click", abrirModalActividades);
+$("#btn-abrir-actividades").addEventListener("click", abrirModalActividades);
+$("#act-cerrar").addEventListener("click", cerrarModales);
+
+function abrirModalActividades() {
+  const cont = $("#lista-actividades");
+  cont.innerHTML = Datos.actividades.map(a => {
+    const s = a.id === Datos.actividadActiva().id;
+    return `<div class="act-item ${s ? "act-actual" : ""}">
+      <button class="act-elegir" data-cambiar="${a.id}">
+        <span class="act-ico">${ICONO_TIPO[a.tipo]}</span>
+        <span><b>${E(a.nombre)}</b><br><span class="texto-suave">${NOMBRE_TIPO[a.tipo]}${s ? " · actual" : ""}</span></span>
+      </button>
+      <div class="act-acciones">
+        <button class="btn-mini" data-renombrar="${a.id}" title="Renombrar">✏️</button>
+        <button class="btn-mini" data-borrar-act="${a.id}" title="Borrar">🗑</button>
+      </div>
+    </div>`;
+  }).join("");
+  mostrarModal("#modal-actividades");
+}
+
+$("#lista-actividades").addEventListener("click", e => {
+  const cambiar = e.target.closest("[data-cambiar]");
+  const renombrar = e.target.closest("[data-renombrar]");
+  const borrar = e.target.closest("[data-borrar-act]");
+  if (cambiar) {
+    Datos.cambiarActividad(cambiar.dataset.cambiar);
+    cerrarModales();
+    aplicarTema();
+    toast("Actividad: " + Datos.actividadActiva().nombre, "exito");
+    irA("inicio");
+  } else if (renombrar) {
+    abrirFormActividad(renombrar.dataset.renombrar);
+  } else if (borrar) {
+    confirmarBorrarActividad(borrar.dataset.borrarAct);
+  }
+});
+
+$("#btn-crear-actividad").addEventListener("click", () => abrirFormActividad(null));
+
+let actEditandoId = null;
+function abrirFormActividad(id) {
+  actEditandoId = id;
+  const a = id ? Datos.actividades.find(x => x.id === id) : null;
+  $("#af-titulo").textContent = a ? "Renombrar actividad" : "Nueva actividad";
+  $("#af-nombre").value = a ? a.nombre : "";
+  $("#af-tipo").value = a ? a.tipo : "aportes";
+  $("#af-meta").value = a ? (a.meta || "") : "";
+  // el tipo no se cambia al renombrar (para no romper sus datos)
+  $("#af-campo-tipo").classList.toggle("oculta", !!a);
+  $("#af-error").classList.add("oculta");
+  actualizarNotaTipo();
+  mostrarModal("#modal-actividad-form");
+  setTimeout(() => $("#af-nombre").focus(), 80);
+}
+
+function actualizarNotaTipo() {
+  const t = $("#af-tipo").value;
+  const notas = {
+    aportes: "Cada persona promete un monto y luego lo paga.",
+    ventas: "Defines productos con precio; registras cuántos encarga cada persona.",
+    materiales: "Donaciones en especie: materiales por cantidad. El precio es opcional (valor estimado).",
+  };
+  $("#af-nota").textContent = notas[t];
+  $("#af-meta-lbl").textContent = t === "materiales" ? "Meta de valor estimado (opcional)" : "Meta económica (opcional)";
+}
+$("#af-tipo").addEventListener("change", actualizarNotaTipo);
+$("#af-cancelar").addEventListener("click", () => { abrirModalActividades(); });
+
+$("#af-guardar").addEventListener("click", () => {
+  const nombre = $("#af-nombre").value.trim();
+  const meta = $("#af-meta").value;
+  if (!nombre) { $("#af-error").textContent = "Escribe el nombre."; $("#af-error").classList.remove("oculta"); return; }
+  if (actEditandoId) {
+    Datos.renombrarActividad(actEditandoId, nombre);
+    Datos.setMetaActividad(actEditandoId, meta);
+    toast("Actividad actualizada", "exito");
+  } else {
+    const r = Datos.crearActividad({ nombre, tipo: $("#af-tipo").value, meta });
+    if (!r.ok) { $("#af-error").textContent = r.error; $("#af-error").classList.remove("oculta"); return; }
+    toast("✅ Actividad creada: " + nombre, "exito");
+  }
+  cerrarModales();
+  aplicarTema();
+  irA("inicio");
+});
+
+function confirmarBorrarActividad(id) {
+  const a = Datos.actividades.find(x => x.id === id);
+  if (!a) return;
+  if (Datos.actividades.length <= 1) {
+    toast("No puedes borrar la única actividad", "error");
+    return;
+  }
+  const nReg = Object.keys(a.compromisos).length + Object.keys(a.pedidos).length;
+  confirmar("Borrar actividad “" + a.nombre + "”",
+    (nReg ? `Esta actividad tiene ${nReg} registro(s). ` : "") +
+    "Se borrará junto con sus productos, pedidos y pagos. La lista de personas NO se toca. ¿Continuar?",
+    [
+      { texto: "Sí, borrar actividad", clase: "btn-peligro", al: () => {
+        Datos.borrarActividad(id);
+        toast("Actividad borrada", "exito");
+        aplicarTema();
+        abrirModalActividades();
+        irA("inicio");
+      }},
+      { texto: "Cancelar", al: abrirModalActividades },
+    ]);
+}
+
+/* ----------------------- productos (ventas / materiales) ----------------------- */
+function pintarProductosAjustes() {
+  const t = tipoAct();
+  const mostrar = t !== "aportes";
+  $("#tarjeta-productos").classList.toggle("oculta", !mostrar);
+  if (!mostrar) return;
+  $("#prod-titulo").textContent = (t === "ventas" ? "🧁 Productos" : "🧱 Materiales");
+  $("#prod-ayuda").textContent = t === "ventas"
+    ? "Define los productos con su precio."
+    : "Define los materiales y su unidad. El precio es opcional (valor estimado).";
+  const prods = Datos.productos();
+  $("#lista-productos").innerHTML = prods.length ? prods.map(p => `
+    <div class="prod-item">
+      <div>
+        <b>${E(p.nombre)}</b>
+        <span class="texto-suave">${p.precio ? Util.moneda(p.precio) : "sin precio"}${p.unidad ? " · " + E(p.unidad) : ""}</span>
+      </div>
+      <div class="act-acciones">
+        <button class="btn-mini" data-editar-prod="${p.id}">✏️</button>
+        <button class="btn-mini" data-borrar-prod="${p.id}">🗑</button>
+      </div>
+    </div>`).join("") : '<div class="vacio">Aún no hay productos. Toca "Agregar".</div>';
+}
+
+$("#btn-agregar-producto").addEventListener("click", () => abrirModalProducto(null));
+$("#lista-productos").addEventListener("click", e => {
+  const ed = e.target.closest("[data-editar-prod]");
+  const bo = e.target.closest("[data-borrar-prod]");
+  if (ed) abrirModalProducto(ed.dataset.editarProd);
+  if (bo) {
+    const p = Datos.productoPorId(bo.dataset.borrarProd);
+    confirmar("Borrar “" + p.nombre + "”",
+      "Se quitará el producto y sus cantidades en esta actividad. ¿Continuar?",
+      [
+        { texto: "Sí, borrar", clase: "btn-peligro", al: () => { Datos.eliminarProducto(p.id); pintarProductosAjustes(); toast("Producto borrado"); }},
+        { texto: "Cancelar" },
+      ]);
+  }
+});
+
+let prodEditandoId = null;
+function abrirModalProducto(id) {
+  prodEditandoId = id;
+  const p = id ? Datos.productoPorId(id) : null;
+  const mat = esMateriales();
+  $("#pf-titulo").textContent = (p ? "Editar " : "Nuevo ") + (mat ? "material" : "producto");
+  $("#pf-nombre").value = p ? p.nombre : "";
+  $("#pf-precio").value = p ? (p.precio || "") : "";
+  $("#pf-unidad").value = p ? (p.unidad || "") : "";
+  $("#pf-precio-lbl").textContent = mat ? "Precio de referencia (opcional)" : "Precio";
+  $("#pf-campo-unidad").classList.toggle("oculta", !mat);
+  $("#pf-error").classList.add("oculta");
+  mostrarModal("#modal-producto");
+  setTimeout(() => $("#pf-nombre").focus(), 80);
+}
+$("#pf-cancelar").addEventListener("click", cerrarModales);
+$("#pf-guardar").addEventListener("click", () => {
+  const campos = { nombre: $("#pf-nombre").value, precio: $("#pf-precio").value, unidad: $("#pf-unidad").value };
+  const r = prodEditandoId ? Datos.editarProducto(prodEditandoId, campos) : Datos.agregarProducto(campos);
+  if (!r.ok) { $("#pf-error").textContent = r.error; $("#pf-error").classList.remove("oculta"); return; }
+  cerrarModales();
+  pintarProductosAjustes();
+  toast(prodEditandoId ? "Producto actualizado" : "Producto agregado", "exito");
+});
+
 /* ----------------------- dashboard ----------------------- */
 function pintarDashboard() {
   const s = Datos.estadisticas();
-  $("#dash-total").textContent = Util.moneda(s.total);
-  $("#dash-meta").textContent = Util.moneda(s.meta);
+  const mat = s.tipo === "materiales";
+  $("#dash-total").textContent = money(s.total);
+  $("#dash-meta").textContent = money(s.meta);
   $("#dash-barra").style.width = s.porcentaje.toFixed(1) + "%";
   $("#dash-porcentaje").textContent = s.porcentaje.toFixed(1) + "%";
-  $("#dash-saldo").textContent = s.meta <= 0 ? "Define la meta en Ajustes ⚙️"
-    : (s.saldo > 0 ? "Faltan " + Util.moneda(s.saldo) : "🎉 ¡Meta alcanzada!");
-  $("#dash-sub-miembros").textContent = Util.moneda(s.subMiembros);
+  $("#dash-saldo").textContent = s.meta <= 0 ? "Sin meta definida"
+    : (s.saldo > 0 ? "Faltan " + money(s.saldo) : "🎉 ¡Meta alcanzada!");
+  $("#dash-sub-miembros").textContent = money(s.subMiembros);
   $("#dash-n-miembros").textContent = s.nMiembros + " personas";
-  $("#dash-sub-simp").textContent = Util.moneda(s.subSimpatizantes);
+  $("#dash-sub-simp").textContent = money(s.subSimpatizantes);
   $("#dash-n-simp").textContent = s.nSimpatizantes + " personas";
   $("#dash-registrados").textContent = s.registrados;
   $("#dash-pendientes").textContent = s.pendientes;
-  $("#dash-promedio").textContent = Util.moneda(s.promedio);
-  $("#dash-mayor").textContent = s.mayor ? Util.moneda(s.mayor.valor) : "—";
+  $("#dash-promedio").textContent = money(s.promedio);
+  $("#dash-mayor").textContent = s.mayor ? money(s.mayor.valor) : "—";
   $("#dash-mayor-nombre").textContent = s.mayor ? s.mayor.nombre : "—";
-  $("#dash-menor").textContent = s.menor ? Util.moneda(s.menor.valor) : "—";
+  $("#dash-menor").textContent = s.menor ? money(s.menor.valor) : "—";
   $("#dash-menor-nombre").textContent = s.menor ? s.menor.nombre : "—";
-  // pagos
+  // recaudo / entrega
   $("#dash-barra-pago").style.width = s.pctPagado.toFixed(1) + "%";
-  $("#dash-pct-pagado").textContent = s.pctPagado.toFixed(1) + "% pagado";
-  $("#dash-porcobrar").textContent = "Por cobrar: " + Util.moneda(s.porCobrar);
-  $("#dash-pagado").textContent = Util.moneda(s.pagado);
-  $("#dash-aldia").textContent = s.alDia + " al día";
-  $("#dash-deben-valor").textContent = Util.moneda(s.porCobrar);
+  $("#dash-pct-pagado").textContent = s.pctPagado.toFixed(1) + (mat ? "% entregado" : "% pagado");
+  $("#dash-porcobrar").textContent = (mat ? "Por entregar: " : "Por cobrar: ") + money(s.porCobrar);
+  $("#dash-pagado").textContent = money(s.pagado);
+  $("#dash-aldia").textContent = s.alDia + (mat ? " entregaron" : " al día");
+  $("#dash-deben-valor").textContent = money(s.porCobrar);
   $("#dash-deben-n").textContent = s.deben + " personas";
+  // etiquetas que cambian según tipo
+  $$("#vista-inicio .etiqueta").forEach(el => {
+    if (el.dataset.fijo) return;
+  });
+  document.querySelector('#dash-total').closest('.progreso-tarjeta')
+    .querySelector('.etiqueta').textContent = mat ? "Valor estimado donado" : "Total comprometido";
 }
 
-/* ----------------------- registro rápido ----------------------- */
+/* ----------------------- registro rápido (type-aware) ----------------------- */
 let regPersona = null;
-let modoRegistro = "compromiso"; // "compromiso" | "pago"
+let modoRegistro = "A"; // A = compromiso/pedido · B = pago/entrega
 
-function cambiarModo(modo) {
-  modoRegistro = modo;
-  const esPago = modo === "pago";
-  $("#modo-compromiso").classList.toggle("activo", !esPago);
-  $("#modo-pago").classList.toggle("activo", esPago);
-  $("#modo-pago").classList.toggle("modo-pago-activo", esPago);
-  $("#reg-valor-etiqueta").textContent = esPago ? "Valor del pago / abono" : "Valor del compromiso";
-  $("#reg-guardar").textContent = esPago ? "💰 Registrar pago" : "💾 Guardar compromiso";
-  $("#reg-guardar").className = "btn btn-grande btn-bloque " + (esPago ? "btn-exito" : "btn-primario");
-  // refrescar la ficha si hay persona seleccionada
-  if (regPersona) mostrarInfoRegistro(regPersona, true);
-  $("#reg-numero").focus();
+function etiquetasModo() {
+  const t = tipoAct();
+  if (t === "aportes") return ["📋 Compromiso", "💰 Pago"];
+  if (t === "ventas") return ["🧁 Pedido", "💰 Pago"];
+  return ["🧱 Compromiso", "📦 Entrega"];
 }
-$("#modo-compromiso").addEventListener("click", () => cambiarModo("compromiso"));
-$("#modo-pago").addEventListener("click", () => cambiarModo("pago"));
+
+function prepararRegistro() {
+  const [a, b] = etiquetasModo();
+  $("#modo-a").textContent = a;
+  $("#modo-b").textContent = b;
+  cambiarModo(modoRegistro, true);
+}
+
+function cambiarModo(modo, silencioso) {
+  modoRegistro = modo;
+  const t = tipoAct();
+  $("#modo-a").classList.toggle("activo", modo === "A");
+  $("#modo-b").classList.toggle("activo", modo === "B");
+  $("#modo-b").classList.toggle("modo-pago-activo", modo === "B");
+
+  // ¿qué bloque de captura usar?
+  const usaGrid =
+    (t === "ventas" && modo === "A") ||
+    (t === "materiales"); // materiales usa grid en ambos modos
+  $("#reg-valor-bloque").classList.toggle("oculta", usaGrid);
+  $("#reg-grid-bloque").classList.toggle("oculta", !usaGrid);
+
+  // textos del botón y etiqueta
+  const [ , ] = etiquetasModo();
+  if (usaGrid) {
+    $("#reg-grid-total-lbl").textContent =
+      (t === "materiales" && modo === "B") ? "Valor entregado" : "Total del pedido";
+    $("#reg-guardar").textContent =
+      t === "ventas" ? "🧁 Guardar pedido"
+      : (modo === "A" ? "🧱 Guardar compromiso" : "📦 Guardar entrega");
+    $("#reg-guardar").className = "btn btn-grande btn-bloque " + (modo === "B" ? "btn-exito" : "btn-primario");
+  } else {
+    $("#reg-valor-etiqueta").textContent = modo === "B" ? "Valor del pago / abono" : "Valor del compromiso";
+    $("#reg-guardar").textContent = modo === "B" ? "💰 Registrar pago" : "💾 Guardar compromiso";
+    $("#reg-guardar").className = "btn btn-grande btn-bloque " + (modo === "B" ? "btn-exito" : "btn-primario");
+  }
+  if (regPersona) mostrarInfoRegistro(regPersona, true);
+  if (!silencioso) $("#reg-numero").focus();
+}
+$("#modo-a").addEventListener("click", () => cambiarModo("A"));
+$("#modo-b").addEventListener("click", () => cambiarModo("B"));
 
 function pintarMiniResumen() {
   const s = Datos.estadisticas();
-  $("#reg-total").textContent = Util.moneda(s.total);
+  $("#reg-total").textContent = money(s.total);
   $("#reg-avance").textContent = s.porcentaje.toFixed(1) + "%";
   $("#reg-pend").textContent = s.pendientes;
 }
@@ -125,71 +355,116 @@ function mostrarInfoRegistro(m, huboTexto) {
   $("#reg-noexiste").classList.toggle("oculta", !(huboTexto && !m));
   $("#reg-info").classList.toggle("oculta", !m);
   if (!m) return;
+  const t = tipoAct();
   $("#reg-nombre").textContent = m.numero + " · " + m.nombre;
   $("#reg-tipo").textContent = m.tipo === "miembro" ? "Miembro" : "Simpatizante";
   $("#reg-tipo").className = "badge " + (m.tipo === "miembro" ? "badge-acento" : "badge-suave");
-  const tiene = Datos.tieneCompromiso(m.id);
-  const hayPagos = Datos.pagosDe(m.id).length > 0;
-  $("#reg-deshacer-pago").classList.toggle("oculta", !(modoRegistro === "pago" && hayPagos));
 
-  if (modoRegistro === "pago") {
-    // ficha de cobro: compromiso, pagado y saldo
-    $("#reg-previo").classList.remove("oculta");
-    if (tiene) {
-      const comp = Datos.compromisos[m.id].valor;
-      const pagado = Datos.totalPagado(m.id);
-      const saldo = Datos.saldoDe(m.id);
-      $("#reg-previo").textContent = saldo <= 0
-        ? "✅ Al día — Compromiso: " + Util.moneda(comp) + " · Pagado: " + Util.moneda(pagado)
-        : "📋 Compromiso: " + Util.moneda(comp) + " · 💰 Pagado: " + Util.moneda(pagado) +
-          " · 🧾 Debe: " + Util.moneda(saldo);
+  const hayPagos = Datos.pagosDe(m.id).length > 0;
+  $("#reg-deshacer-pago").classList.toggle("oculta", !(modoRegistro === "B" && t !== "materiales" && hayPagos));
+
+  // ficha de estado
+  const prev = $("#reg-previo");
+  const comp = Datos.valorComprometido(m.id);
+  if (t === "materiales") {
+    prev.classList.remove("oculta");
+    const ped = Datos.pedidoDe(m.id);
+    const nItems = Object.keys(ped).length;
+    if (!nItems) prev.textContent = "Sin compromiso de materiales aún.";
+    else prev.textContent = Datos.materialPendiente(m.id)
+      ? "🧱 Comprometió " + nItems + " material(es) · falta entregar"
+      : "✅ Entregó todo lo comprometido";
+  } else if (modoRegistro === "B") {
+    prev.classList.remove("oculta");
+    if (Datos.tieneCompromiso(m.id)) {
+      const pagado = Datos.totalPagado(m.id), saldo = Datos.saldoDe(m.id);
+      prev.textContent = saldo <= 0
+        ? "✅ Al día — " + (t === "ventas" ? "Pedido: " : "Compromiso: ") + money(comp) + " · Pagado: " + money(pagado)
+        : (t === "ventas" ? "Pedido: " : "Compromiso: ") + money(comp) + " · Pagado: " + money(pagado) + " · Debe: " + money(saldo);
     } else {
-      $("#reg-previo").textContent = "⚠️ No tiene compromiso registrado (el pago se aceptará igual)";
+      prev.textContent = "⚠️ No tiene " + (t === "ventas" ? "pedido" : "compromiso") + " (el pago se acepta igual)";
     }
   } else {
-    $("#reg-previo").classList.toggle("oculta", !tiene);
-    if (tiene) {
-      $("#reg-previo").textContent = "⚠️ Ya tiene compromiso: " +
-        Util.moneda(Datos.compromisos[m.id].valor) + " (se actualizará)";
-    }
+    // modo A (compromiso aportes, o pedido ventas)
+    const tiene = Datos.tieneCompromiso(m.id);
+    prev.classList.toggle("oculta", !tiene);
+    if (tiene) prev.textContent = t === "ventas"
+      ? "🧁 Ya tiene un pedido de " + money(comp) + " (puedes ajustarlo abajo)"
+      : "⚠️ Ya tiene compromiso: " + money(comp) + " (se actualizará)";
   }
+
+  // si usa grid, pintarlo
+  const usaGrid = !$("#reg-grid-bloque").classList.contains("oculta");
+  if (usaGrid) pintarGridRegistro(m);
+}
+
+function pintarGridRegistro(m) {
+  const prods = Datos.productos();
+  const grid = $("#reg-grid");
+  const esEntrega = (esMateriales() && modoRegistro === "B");
+  $("#reg-grid-vacio").classList.toggle("oculta", prods.length > 0);
+  if (!prods.length) { grid.innerHTML = ""; $("#reg-grid-total").textContent = money(0); return; }
+  const actual = esEntrega ? Datos.entregasDe(m.id) : Datos.pedidoDe(m.id);
+  grid.innerHTML = prods.map(p => {
+    const val = actual[p.id] || 0;
+    const pedido = Datos.cantidadPedida(m.id, p.id);
+    const hint = esEntrega
+      ? ("de " + pedido + (p.unidad ? " " + E(p.unidad) : ""))
+      : (p.precio ? Util.moneda(p.precio) : "") + (p.unidad ? (p.precio ? " · " : "") + E(p.unidad) : "");
+    return `<div class="reg-fila-prod">
+      <div class="reg-prod-info"><b>${E(p.nombre)}</b><span class="texto-suave">${hint}</span></div>
+      <input class="reg-prod-cant" type="number" inputmode="numeric" min="0" ${esEntrega ? `max="${pedido}"` : ""}
+             data-prod="${p.id}" value="${val || ""}" placeholder="0">
+    </div>`;
+  }).join("");
+  grid.querySelectorAll("input").forEach(inp => inp.addEventListener("input", recalcularGrid));
+  recalcularGrid();
+}
+
+function leerGrid() {
+  const mapa = {};
+  $$("#reg-grid input").forEach(inp => { mapa[inp.dataset.prod] = Math.max(0, parseInt(inp.value, 10) || 0); });
+  return mapa;
+}
+function recalcularGrid() {
+  const mapa = leerGrid();
+  let total = 0;
+  for (const p of Datos.productos()) total += (mapa[p.id] || 0) * (Number(p.precio) || 0);
+  $("#reg-grid-total").textContent = money(total);
 }
 
 $("#reg-numero").addEventListener("input", () => {
   const m = Datos.porNumero($("#reg-numero").value);
   mostrarInfoRegistro(m, !!$("#reg-numero").value);
 });
-
 $("#reg-numero").addEventListener("keydown", e => {
-  if (e.key === "Enter") { e.preventDefault(); $("#reg-valor").focus(); }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const usaGrid = !$("#reg-grid-bloque").classList.contains("oculta");
+    if (usaGrid) { const f = $("#reg-grid input"); if (f) f.focus(); }
+    else $("#reg-valor").focus();
+  }
 });
+$("#reg-valor").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guardarRegistro(); } });
+$("#reg-guardar").addEventListener("click", guardarRegistro);
 
-/* --- búsqueda por nombre (alternativa al número) --- */
+/* búsqueda por nombre */
 $("#reg-nombre-buscar").addEventListener("input", () => {
   const texto = $("#reg-nombre-buscar").value.trim().toLowerCase();
   const caja = $("#reg-sugerencias");
   if (!texto) { caja.classList.add("oculta"); caja.innerHTML = ""; return; }
-  const resultados = Datos.miembros
+  const res = Datos.miembros
     .filter(m => m.nombre.toLowerCase().includes(texto))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre))
-    .slice(0, 8);
-  caja.innerHTML = resultados.length
-    ? resultados.map(m => `<div class="sugerencia-item" data-id="${m.id}">
-        <span class="sugerencia-nombre">${E(m.nombre)}</span>
-        <span class="sugerencia-num">N° ${m.numero}</span>
-      </div>`).join("")
+    .sort((a, b) => a.nombre.localeCompare(b.nombre)).slice(0, 8);
+  caja.innerHTML = res.length
+    ? res.map(m => `<div class="sugerencia-item" data-id="${m.id}">
+        <span class="sugerencia-nombre">${E(m.nombre)}</span><span class="sugerencia-num">N° ${m.numero}</span></div>`).join("")
     : '<div class="sugerencia-vacio">Sin coincidencias</div>';
   caja.classList.remove("oculta");
 });
-
 $("#reg-nombre-buscar").addEventListener("keydown", e => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    const primero = $("#reg-sugerencias .sugerencia-item");
-    if (primero) primero.click();
-  }
+  if (e.key === "Enter") { e.preventDefault(); const p = $("#reg-sugerencias .sugerencia-item"); if (p) p.click(); }
 });
-
 $("#reg-sugerencias").addEventListener("click", e => {
   const item = e.target.closest(".sugerencia-item");
   if (!item) return;
@@ -200,207 +475,188 @@ $("#reg-sugerencias").addEventListener("click", e => {
   $("#reg-nombre-buscar").value = "";
   $("#reg-sugerencias").classList.add("oculta");
   $("#reg-sugerencias").innerHTML = "";
-  $("#reg-valor").focus();
+  const usaGrid = !$("#reg-grid-bloque").classList.contains("oculta");
+  if (usaGrid) { const f = $("#reg-grid input"); if (f) f.focus(); } else $("#reg-valor").focus();
 });
-
 document.addEventListener("click", e => {
-  if (!e.target.closest("#reg-nombre-buscar") && !e.target.closest("#reg-sugerencias")) {
+  if (!e.target.closest("#reg-nombre-buscar") && !e.target.closest("#reg-sugerencias"))
     $("#reg-sugerencias").classList.add("oculta");
-  }
 });
-$("#reg-valor").addEventListener("keydown", e => {
-  if (e.key === "Enter") { e.preventDefault(); guardarRegistroRapido(); }
-});
-$("#reg-guardar").addEventListener("click", guardarRegistroRapido);
 
-function guardarRegistroRapido() {
-  if (!regPersona) { toast("Escribe un número válido", "error"); $("#reg-numero").focus(); return; }
-  const valor = $("#reg-valor").value;
-  if (valor === "" || Number(valor) < 0) { toast("Escribe el valor", "error"); $("#reg-valor").focus(); return; }
+function guardarRegistro() {
+  if (!regPersona) { toast("Elige una persona", "error"); $("#reg-numero").focus(); return; }
+  const t = tipoAct();
+  const m = regPersona;
+  const usaGrid = !$("#reg-grid-bloque").classList.contains("oculta");
 
-  if (modoRegistro === "pago") {
-    const r = Datos.registrarPago(regPersona.id, valor);
-    if (!r.ok) { toast(r.error, "error"); return; }
-    toast("💰 " + regPersona.nombre + " pagó " + Util.moneda(valor) +
-      (r.saldo > 0 ? " · debe " + Util.moneda(r.saldo) : " · ✅ al día"), "exito");
+  if (usaGrid) {
+    const mapa = leerGrid();
+    const totalUnidades = Object.values(mapa).reduce((s, x) => s + x, 0);
+    if (esMateriales() && modoRegistro === "B") {
+      const r = Datos.setEntregas(m.id, mapa);
+      if (!r.ok) { toast(r.error, "error"); return; }
+      toast("📦 " + m.nombre + ": entrega registrada", "exito");
+    } else {
+      if (totalUnidades === 0) { toast("Escribe al menos una cantidad", "error"); return; }
+      const r = Datos.setPedido(m.id, mapa);
+      if (!r.ok) { toast(r.error, "error"); return; }
+      toast("✅ " + m.nombre + ": " + money(r.valor), "exito");
+    }
   } else {
-    const r = Datos.registrarCompromiso(regPersona.id, valor);
-    if (!r.ok) { toast(r.error, "error"); return; }
-    toast("✅ " + regPersona.nombre + ": " + Util.moneda(valor), "exito");
+    const valor = $("#reg-valor").value;
+    if (valor === "" || Number(valor) < 0) { toast("Escribe el valor", "error"); $("#reg-valor").focus(); return; }
+    if (modoRegistro === "B") {
+      const r = Datos.registrarPago(m.id, valor);
+      if (!r.ok) { toast(r.error, "error"); return; }
+      toast("💰 " + m.nombre + " pagó " + Util.moneda(valor) + (r.saldo > 0 ? " · debe " + Util.moneda(r.saldo) : " · ✅ al día"), "exito");
+    } else {
+      const r = Datos.registrarCompromiso(m.id, valor);
+      if (!r.ok) { toast(r.error, "error"); return; }
+      toast("✅ " + m.nombre + ": " + Util.moneda(valor), "exito");
+    }
   }
-  // limpiar y volver al número
+  // limpiar
   $("#reg-numero").value = "";
   $("#reg-valor").value = "";
   $("#reg-nombre-buscar").value = "";
   $("#reg-sugerencias").classList.add("oculta");
-  $("#reg-sugerencias").innerHTML = "";
   $("#reg-info").classList.add("oculta");
-  $("#reg-noexiste").classList.add("oculta");
+  $("#reg-grid").innerHTML = "";
+  $("#reg-grid-total").textContent = money(0);
   regPersona = null;
   pintarMiniResumen();
   $("#reg-numero").focus();
 }
 
-/* --- anular el último pago de la persona seleccionada --- */
 $("#reg-deshacer-pago").addEventListener("click", () => {
   if (!regPersona) return;
   const pagos = Datos.pagosDe(regPersona.id);
   if (!pagos.length) return;
-  const ultimo = pagos[pagos.length - 1].valor;
-  const persona = regPersona;
+  const persona = regPersona, ultimo = pagos[pagos.length - 1].valor;
   confirmar("Anular último pago",
     `Se anulará el último pago de ${persona.nombre} por ${Util.moneda(ultimo)}. ¿Continuar?`,
     [
       { texto: "Sí, anular", clase: "btn-peligro-suave", al: () => {
         const r = Datos.quitarUltimoPago(persona.id);
-        if (r.ok) {
-          toast("↩ Pago de " + Util.moneda(r.valor) + " anulado", "exito");
-          if (regPersona && regPersona.id === persona.id) mostrarInfoRegistro(persona, true);
-          pintarMiniResumen();
-          pintarDashboard();
-        } else toast(r.error, "error");
+        if (r.ok) { toast("↩ Pago de " + Util.moneda(r.valor) + " anulado", "exito"); if (regPersona) mostrarInfoRegistro(persona, true); pintarMiniResumen(); }
+        else toast(r.error, "error");
       }},
       { texto: "Cancelar" },
     ]);
 });
 
-/* --- persona nueva sin lista: nombre + aporte en un solo paso --- */
+/* --- persona nueva sin lista --- */
 $("#btn-persona-nueva").addEventListener("click", () => {
   const tarjeta = $("#tarjeta-persona-nueva");
   tarjeta.classList.remove("oculta");
   $("#pn-error").classList.add("oculta");
-  $("#pn-nombre").value = "";
-  $("#pn-valor").value = "";
-  $("#pn-tipo").value = "simpatizante";
+  $("#pn-nombre").value = ""; $("#pn-valor").value = ""; $("#pn-tipo").value = "simpatizante";
+  // en ventas/materiales el valor no aplica (se registra con productos luego)
+  $("#pn-valor").closest(".campo").classList.toggle("oculta", tipoAct() !== "aportes");
   tarjeta.scrollIntoView({ behavior: "smooth", block: "center" });
   setTimeout(() => $("#pn-nombre").focus(), 150);
 });
-
 $("#pn-cancelar").addEventListener("click", () => $("#tarjeta-persona-nueva").classList.add("oculta"));
-
 $("#pn-nombre").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#pn-valor").focus(); } });
 $("#pn-valor").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guardarPersonaNueva(); } });
 $("#pn-guardar").addEventListener("click", guardarPersonaNueva);
 
 function guardarPersonaNueva() {
   const nombre = $("#pn-nombre").value.trim();
-  if (!nombre) {
-    $("#pn-error").textContent = "Escribe el nombre.";
-    $("#pn-error").classList.remove("oculta");
-    $("#pn-nombre").focus();
-    return;
-  }
+  if (!nombre) { $("#pn-error").textContent = "Escribe el nombre."; $("#pn-error").classList.remove("oculta"); $("#pn-nombre").focus(); return; }
   const r = Datos.agregarMiembro({ nombre, tipo: $("#pn-tipo").value });
-  if (!r.ok) {
-    $("#pn-error").textContent = r.error;
-    $("#pn-error").classList.remove("oculta");
-    return;
-  }
+  if (!r.ok) { $("#pn-error").textContent = r.error; $("#pn-error").classList.remove("oculta"); return; }
   const valor = $("#pn-valor").value;
-  if (valor !== "" && Number(valor) >= 0) {
+  if (tipoAct() === "aportes" && valor !== "" && Number(valor) >= 0) {
     Datos.registrarCompromiso(r.miembro.id, valor, "Registrado sin lista (nuevo)");
   }
-  toast("✅ " + r.miembro.nombre + " agregado (N° " + r.miembro.numero + ")"
-    + (valor !== "" ? ": " + Util.moneda(valor) : ""), "exito");
+  toast("✅ " + r.miembro.nombre + " agregado (N° " + r.miembro.numero + ")", "exito");
   $("#tarjeta-persona-nueva").classList.add("oculta");
-  pintarMiniResumen();
-  pintarDashboard();
-  $("#reg-numero").focus();
+  // seleccionarlo para seguir registrando
+  $("#reg-numero").value = r.miembro.numero;
+  mostrarInfoRegistro(r.miembro, true);
+  pintarMiniResumen(); pintarDashboard();
 }
 
-/* ----------------------- captura masiva ----------------------- */
+/* ----------------------- captura masiva (solo aportes) ----------------------- */
 function pintarCaptura() {
+  const t = tipoAct();
+  const soloAportes = t === "aportes";
+  $("#cap-cuerpo").closest(".tarjeta").classList.toggle("oculta", !soloAportes);
+  if (!soloAportes) {
+    if (!$("#cap-aviso-tipo")) {
+      const div = document.createElement("div");
+      div.id = "cap-aviso-tipo"; div.className = "tarjeta";
+      div.innerHTML = '<div class="vacio">La captura masiva es para actividades de <b>Aportes</b>.<br>En Ventas o Materiales usa <b>⚡ Registro</b> para los pedidos.</div>';
+      $("#vista-captura").appendChild(div);
+    }
+    $("#cap-aviso-tipo").classList.remove("oculta");
+    return;
+  }
+  if ($("#cap-aviso-tipo")) $("#cap-aviso-tipo").classList.add("oculta");
+
   const filtro = ($("#cap-buscar").value || "").toLowerCase().trim();
   const s = Datos.estadisticas();
-  $("#cap-total").textContent = Util.moneda(s.total);
-  $("#cap-avance").textContent = s.porcentaje.toFixed(1) + "%";
-  $("#cap-reg").textContent = s.registrados + " / " + (s.registrados + s.pendientes);
-  $("#cap-barra").style.width = s.porcentaje.toFixed(1) + "%";
-
+  actualizarCabeceraCaptura(s);
   const cuerpo = $("#cap-cuerpo");
   const lista = Datos.miembros
     .filter(m => !filtro || m.nombre.toLowerCase().includes(filtro) || String(m.numero).includes(filtro))
     .sort((a, b) => a.numero - b.numero);
-
   cuerpo.innerHTML = lista.map(m => {
-    const c = Datos.compromisos[m.id];
-    return `<tr data-id="${m.id}" class="${c ? "guardada" : ""}">
+    const tiene = Datos.tieneCompromiso(m.id);
+    const val = tiene ? Datos.valorComprometido(m.id) : "";
+    return `<tr data-id="${m.id}" class="${tiene ? "guardada" : ""}">
       <td class="num">${m.numero}</td>
-      <td><div class="nombre-cap">${E(m.nombre)}</div>
-          <div class="tipo-cap">${m.tipo === "miembro" ? "Miembro" : "Simpatizante"}</div></td>
-      <td class="col-valor"><input type="number" inputmode="numeric" min="0"
-            value="${c ? c.valor : ""}" placeholder="—" aria-label="Compromiso de ${E(m.nombre)}"></td>
+      <td><div class="nombre-cap">${E(m.nombre)}</div><div class="tipo-cap">${m.tipo === "miembro" ? "Miembro" : "Simpatizante"}</div></td>
+      <td class="col-valor"><input type="number" inputmode="numeric" min="0" value="${val}" placeholder="—"></td>
     </tr>`;
   }).join("");
-
   cuerpo.querySelectorAll("input").forEach(inp => {
-    inp.addEventListener("keydown", e => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        guardarFilaCaptura(inp, true);
-      }
-    });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guardarFilaCaptura(inp, true); } });
     inp.addEventListener("blur", () => guardarFilaCaptura(inp, false));
   });
 }
-
 function guardarFilaCaptura(inp, avanzar) {
   const tr = inp.closest("tr");
   const id = tr.dataset.id;
   const valor = inp.value.trim();
   const tenia = Datos.tieneCompromiso(id);
-  const valorPrevio = tenia ? String(Datos.compromisos[id].valor) : "";
-
+  const valorPrevio = tenia ? String(Datos.valorComprometido(id)) : "";
   if (valor !== "" && valor !== valorPrevio) {
     const r = Datos.registrarCompromiso(id, valor);
     if (!r.ok) { toast(r.error, "error"); return; }
     tr.classList.add("guardada");
     actualizarCabeceraCaptura();
   } else if (valor === "" && tenia && !avanzar) {
-    // borrar valor al salir del campo = quitar compromiso
     Datos.quitarCompromiso(id, "Borrado en captura masiva");
     tr.classList.remove("guardada");
     actualizarCabeceraCaptura();
   }
-
   if (avanzar) {
     const filas = $$("#cap-cuerpo tr");
-    const idx = filas.indexOf(tr);
-    const siguiente = filas[idx + 1];
-    if (siguiente) {
-      const sInp = siguiente.querySelector("input");
-      sInp.focus();
-      sInp.select();
-      siguiente.scrollIntoView({ block: "center", behavior: "smooth" });
-    } else {
-      inp.blur();
-      toast("🏁 Fin de la lista", "exito");
-    }
+    const sig = filas[filas.indexOf(tr) + 1];
+    if (sig) { const i = sig.querySelector("input"); i.focus(); i.select(); sig.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    else { inp.blur(); toast("🏁 Fin de la lista", "exito"); }
   }
 }
-
-function actualizarCabeceraCaptura() {
-  const s = Datos.estadisticas();
-  $("#cap-total").textContent = Util.moneda(s.total);
+function actualizarCabeceraCaptura(s) {
+  s = s || Datos.estadisticas();
+  $("#cap-total").textContent = money(s.total);
   $("#cap-avance").textContent = s.porcentaje.toFixed(1) + "%";
   $("#cap-reg").textContent = s.registrados + " / " + (s.registrados + s.pendientes);
   $("#cap-barra").style.width = s.porcentaje.toFixed(1) + "%";
 }
-
 $("#cap-buscar").addEventListener("input", pintarCaptura);
 
-/* ----------------------- miembros: tabla, búsqueda, filtros ----------------------- */
+/* ----------------------- miembros ----------------------- */
 let filtroMiembros = "todos";
 
 function coincideBusqueda(m, texto) {
   if (!texto) return true;
   const t = texto.toLowerCase();
-  return String(m.numero).includes(t) ||
-    m.nombre.toLowerCase().includes(t) ||
-    (m.telefono || "").toLowerCase().includes(t) ||
-    m.tipo.includes(t);
+  return String(m.numero).includes(t) || m.nombre.toLowerCase().includes(t) ||
+    (m.telefono || "").toLowerCase().includes(t) || m.tipo.includes(t);
 }
-
 function pasaFiltro(m) {
   const tiene = Datos.tieneCompromiso(m.id);
   switch (filtroMiembros) {
@@ -408,36 +664,40 @@ function pasaFiltro(m) {
     case "simpatizantes": return m.tipo === "simpatizante";
     case "con": return tiene;
     case "sin": return !tiene;
-    case "aldia": return tiene && Datos.saldoDe(m.id) <= 0;
-    case "deben": return tiene && Datos.saldoDe(m.id) > 0;
+    case "aldia": return tiene && Datos.cumplio(m.id);
+    case "deben": return tiene && !Datos.cumplio(m.id);
     default: return true;
   }
 }
-
 function pintarMiembros() {
+  const t = tipoAct();
   const texto = ($("#mie-buscar").value || "").trim();
-  const lista = Datos.miembros
-    .filter(m => coincideBusqueda(m, texto) && pasaFiltro(m))
-    .sort((a, b) => a.numero - b.numero);
+  const lista = Datos.miembros.filter(m => coincideBusqueda(m, texto) && pasaFiltro(m)).sort((a, b) => a.numero - b.numero);
+  // ajustar encabezados según tipo
+  const ths = $$(".tabla-miembros thead th");
+  ths[4].textContent = t === "aportes" ? "Compromiso" : (t === "ventas" ? "Pedido" : "Comprometido");
+  ths[5].textContent = t === "materiales" ? "Entregado" : "Pagado";
+  ths[6].textContent = t === "materiales" ? "Falta" : "Saldo";
 
   $("#mie-cuerpo").innerHTML = lista.map(m => {
-    const c = Datos.compromisos[m.id];
-    const pagado = Datos.totalPagado(m.id);
-    const saldo = Datos.saldoDe(m.id);
-    let celdaSaldo = "—";
-    if (c) {
-      celdaSaldo = saldo <= 0
-        ? '<span class="badge badge-exito">✅ Al día</span>'
-        : `<button class="btn-pago-total" data-pagar="${m.id}">💰 Pagó ${Util.moneda(saldo)}</button>`;
+    const tiene = Datos.tieneCompromiso(m.id);
+    const comp = Datos.valorComprometido(m.id);
+    const cumplido = tiene && Datos.cumplio(m.id);
+    const recaudado = t === "materiales" ? Datos.valorEntregado(m.id) : Datos.totalPagado(m.id);
+    let celdaFalta = "—";
+    if (tiene) {
+      celdaFalta = cumplido
+        ? '<span class="badge badge-exito">✅ ' + (t === "materiales" ? "Entregó" : "Al día") + "</span>"
+        : `<button class="btn-pago-total" data-cumplir="${m.id}">${t === "materiales" ? "📦 Entregó todo" : "💰 Pagó " + Util.moneda(Datos.saldoDe(m.id))}</button>`;
     }
     return `<tr>
       <td><b>${m.numero}</b></td>
       <td>${E(m.nombre)}</td>
       <td><span class="badge ${m.tipo === "miembro" ? "badge-acento" : "badge-suave"}">${m.tipo === "miembro" ? "Miembro" : "Simp."}</span></td>
       <td>${E(m.telefono) || "—"}</td>
-      <td class="derecha">${c ? "<b>" + Util.moneda(c.valor) + "</b>" : "—"}</td>
-      <td class="derecha">${pagado > 0 ? Util.moneda(pagado) : "—"}</td>
-      <td>${celdaSaldo}</td>
+      <td class="derecha">${tiene ? "<b>" + money(comp) + "</b>" : "—"}</td>
+      <td class="derecha">${recaudado > 0 ? money(recaudado) : "—"}</td>
+      <td>${celdaFalta}</td>
       <td class="acciones">
         <button class="btn-mini" title="Editar" data-accion="editar" data-id="${m.id}">✏️</button>
         <button class="btn-mini" title="Historial" data-accion="historial" data-id="${m.id}">📄</button>
@@ -447,7 +707,6 @@ function pintarMiembros() {
   }).join("");
   $("#mie-vacio").classList.toggle("oculta", lista.length > 0);
 }
-
 $("#mie-buscar").addEventListener("input", pintarMiembros);
 $("#mie-filtros").addEventListener("click", e => {
   const chip = e.target.closest(".chip");
@@ -456,20 +715,19 @@ $("#mie-filtros").addEventListener("click", e => {
   $$("#mie-filtros .chip").forEach(c => c.classList.toggle("activo", c === chip));
   pintarMiembros();
 });
-
 $("#mie-cuerpo").addEventListener("click", e => {
-  // botón de pago total en la columna Saldo
-  const btnPagar = e.target.closest("button[data-pagar]");
-  if (btnPagar) {
-    const m = Datos.porId(btnPagar.dataset.pagar);
+  const cumplir = e.target.closest("button[data-cumplir]");
+  if (cumplir) {
+    const m = Datos.porId(cumplir.dataset.cumplir);
     if (!m) return;
-    const saldo = Datos.saldoDe(m.id);
-    confirmar("Registrar pago total",
-      `¿${m.nombre} pagó el total de ${Util.moneda(saldo)}?`,
+    const mat = esMateriales();
+    const detalle = mat ? "todo lo que comprometió" : "el total de " + Util.moneda(Datos.saldoDe(m.id));
+    confirmar(mat ? "Registrar entrega total" : "Registrar pago total",
+      `¿${m.nombre} ${mat ? "entregó" : "pagó"} ${detalle}?`,
       [
         { texto: "Aceptar", clase: "btn-exito", al: () => {
-          const r = Datos.registrarPago(m.id, saldo, "Pago total desde la lista");
-          if (r.ok) { toast("💰 " + m.nombre + " pagó " + Util.moneda(saldo) + " · ✅ al día", "exito"); refrescarTodo(); }
+          const r = mat ? Datos.entregarTodo(m.id) : Datos.registrarPago(m.id, Datos.saldoDe(m.id), "Pago total desde la lista");
+          if (r.ok) { toast((mat ? "📦 " : "💰 ") + m.nombre + " · ✅ completo", "exito"); refrescarTodo(); }
           else toast(r.error, "error");
         }},
         { texto: "Cancelar" },
@@ -483,7 +741,6 @@ $("#mie-cuerpo").addEventListener("click", e => {
   if (btn.dataset.accion === "historial") abrirHistorial(id);
   if (btn.dataset.accion === "eliminar") confirmarEliminar(id);
 });
-
 $("#btn-agregar-miembro").addEventListener("click", () => abrirModalMiembro(null));
 
 /* ----------------------- modales genéricos ----------------------- */
@@ -496,13 +753,10 @@ function cerrarModales() {
   $("#fondo-modal").classList.add("oculta");
   $$(".modal").forEach(m => m.classList.add("oculta"));
 }
-$("#fondo-modal").addEventListener("click", e => {
-  if (e.target === $("#fondo-modal")) cerrarModales();
-});
+$("#fondo-modal").addEventListener("click", e => { if (e.target === $("#fondo-modal")) cerrarModales(); });
 
 /* ----------------------- modal miembro ----------------------- */
 let editandoId = null;
-
 function abrirModalMiembro(id, tipoInicial) {
   editandoId = id;
   const m = id ? Datos.porId(id) : null;
@@ -513,39 +767,29 @@ function abrirModalMiembro(id, tipoInicial) {
   $("#mm-tipo").value = m ? m.tipo : (tipoInicial || "miembro");
   $("#mm-observaciones").value = m ? m.observaciones : "";
   $("#mm-valor").value = "";
-  $("#mm-campo-valor").classList.toggle("oculta", !!m); // valor solo al crear
-  // al AGREGAR se oculta el teléfono; al EDITAR sí se muestra para poder completarlo
+  // valor inicial solo al crear en actividades de aportes
+  $("#mm-campo-valor").classList.toggle("oculta", !!m || tipoAct() !== "aportes");
   $$("#modal-miembro .campo-avanzado").forEach(c => c.classList.toggle("oculta", !m));
   $("#mm-error").classList.add("oculta");
   mostrarModal("#modal-miembro");
   setTimeout(() => $("#mm-nombre").focus(), 80);
 }
-
 $("#mm-cancelar").addEventListener("click", cerrarModales);
 $("#mm-guardar").addEventListener("click", () => {
   const campos = {
-    numero: $("#mm-numero").value,
-    nombre: $("#mm-nombre").value,
-    telefono: $("#mm-telefono").value,
-    tipo: $("#mm-tipo").value,
+    numero: $("#mm-numero").value, nombre: $("#mm-nombre").value,
+    telefono: $("#mm-telefono").value, tipo: $("#mm-tipo").value,
     observaciones: $("#mm-observaciones").value,
   };
   const r = editandoId ? Datos.editarMiembro(editandoId, campos) : Datos.agregarMiembro(campos);
-  if (!r.ok) {
-    $("#mm-error").textContent = r.error;
-    $("#mm-error").classList.remove("oculta");
-    return;
-  }
-  // compromiso inicial opcional al crear
+  if (!r.ok) { $("#mm-error").textContent = r.error; $("#mm-error").classList.remove("oculta"); return; }
   const valorInicial = $("#mm-valor").value;
-  if (!editandoId && valorInicial !== "" && Number(valorInicial) >= 0) {
+  if (!editandoId && tipoAct() === "aportes" && valorInicial !== "" && Number(valorInicial) >= 0) {
     Datos.registrarCompromiso(r.miembro.id, valorInicial, "Registrado al crear");
   }
   cerrarModales();
   toast(editandoId ? "Cambios guardados" : "✅ " + r.miembro.nombre + " agregado (N° " + r.miembro.numero + ")", "exito");
-  pintarMiembros();
-  pintarDashboard();
-  pintarMiniResumen();
+  pintarMiembros(); pintarDashboard(); pintarMiniResumen();
 });
 
 /* ----------------------- confirmaciones ----------------------- */
@@ -563,19 +807,15 @@ function confirmar(titulo, mensaje, botones) {
   });
   mostrarModal("#modal-confirmar");
 }
-
 function confirmarEliminar(id) {
   const m = Datos.porId(id);
   if (!m) return;
-  const tiene = Datos.tieneCompromiso(id) || Datos.historialDe(id).length > 0;
+  const tiene = Datos.historialDe(id).length > 0;
   if (tiene) {
-    confirmar("Eliminar a " + m.nombre,
-      "Esta persona tiene compromisos o historial. ¿Qué deseas hacer?",
+    confirmar("Eliminar a " + m.nombre, "Esta persona tiene historial. ¿Qué deseas hacer?",
       [
-        { texto: "Eliminar persona y conservar historial", clase: "btn-peligro-suave",
-          al: () => { Datos.eliminarMiembro(id, false); toast("Persona eliminada (historial conservado)"); refrescarTodo(); } },
-        { texto: "Eliminar persona E historial", clase: "btn-peligro",
-          al: () => { Datos.eliminarMiembro(id, true); toast("Persona e historial eliminados"); refrescarTodo(); } },
+        { texto: "Eliminar y conservar historial", clase: "btn-peligro-suave", al: () => { Datos.eliminarMiembro(id, false); toast("Persona eliminada"); refrescarTodo(); } },
+        { texto: "Eliminar persona E historial", clase: "btn-peligro", al: () => { Datos.eliminarMiembro(id, true); toast("Persona e historial eliminados"); refrescarTodo(); } },
         { texto: "Cancelar" },
       ]);
   } else {
@@ -596,93 +836,58 @@ function abrirHistorial(id) {
   $("#mh-lista").innerHTML = lista.length ? lista.map(h => `
     <div class="hist-item">
       <b>${h.valor !== null ? Util.moneda(h.valor) : ""}</b> ${E(h.accion)}
-      <span class="texto-suave">${Util.fechaHora(h.fecha)} · ${E(h.usuario)}${h.observaciones ? " · " + E(h.observaciones) : ""}</span>
-    </div>`).join("") :
-    '<div class="vacio">Sin movimientos.</div>';
+      <span class="texto-suave">${Util.fechaHora(h.fecha)} · ${E(h.actividadNombre || "")}${h.observaciones ? " · " + E(h.observaciones) : ""}</span>
+    </div>`).join("") : '<div class="vacio">Sin movimientos.</div>';
   mostrarModal("#modal-historial");
 }
 $("#mh-cerrar").addEventListener("click", cerrarModales);
 
 /* ----------------------- importación ----------------------- */
 let importPendientes = [];
-
 $("#btn-importar").addEventListener("click", () => $("#input-importar").click());
 $("#input-importar").addEventListener("change", async e => {
-  const archivo = e.target.files[0];
-  e.target.value = "";
+  const archivo = e.target.files[0]; e.target.value = "";
   if (!archivo) return;
   let filas;
-  try {
-    filas = await Util.leerArchivoTabla(archivo);
-  } catch (err) {
-    toast("No se pudo leer el archivo: " + err.message, "error");
-    return;
-  }
+  try { filas = await Util.leerArchivoTabla(archivo); }
+  catch (err) { toast("No se pudo leer el archivo: " + err.message, "error"); return; }
   if (!filas.length) { toast("El archivo está vacío", "error"); return; }
-
-  // detectar encabezado
   const enc = filas[0].map(c => String(c).toLowerCase().trim());
-  const col = nombreLista => {
-    for (const n of nombreLista) {
-      const i = enc.findIndex(c => c.replace(/[°º.\s]/g, "") === n || c.startsWith(n));
-      if (i >= 0) return i;
-    }
-    return -1;
-  };
+  const col = nl => { for (const n of nl) { const i = enc.findIndex(c => c.replace(/[°º.\s]/g, "") === n || c.startsWith(n)); if (i >= 0) return i; } return -1; };
   const iNum = col(["numero", "número", "n", "no", "num"]);
   const iNom = col(["nombre", "nombres"]);
-  if (iNom < 0) { toast("No encuentro la columna 'Nombre' en el archivo", "error"); return; }
+  if (iNom < 0) { toast("No encuentro la columna 'Nombre'", "error"); return; }
   const iTel = col(["telefono", "teléfono", "tel", "celular"]);
   const iObs = col(["observaciones", "observacion", "obs", "notas"]);
-
-  const avisos = [];
-  const validos = [];
-  const numerosVistos = new Set(Datos.miembros.map(m => m.numero));
-
+  const avisos = [], validos = [];
+  const numsVistos = new Set(Datos.miembros.map(m => m.numero));
   filas.slice(1).forEach((f, idx) => {
     const linea = idx + 2;
     const nombre = String(f[iNom] ?? "").trim();
     if (!nombre) { avisos.push(`Fila ${linea}: nombre vacío — se omite.`); return; }
     let numero = iNum >= 0 ? parseInt(String(f[iNum]).replace(/\D/g, ""), 10) : NaN;
-    if (!Number.isFinite(numero) || numero <= 0) numero = null; // se asignará automático
-    if (numero !== null && numerosVistos.has(numero)) {
-      avisos.push(`Fila ${linea}: número ${numero} repetido (${nombre}) — se le asignará otro.`);
-      numero = null;
-    }
-    if (numero !== null) numerosVistos.add(numero);
-    validos.push({
-      numero, nombre,
-      telefono: iTel >= 0 ? String(f[iTel] ?? "").trim() : "",
-      observaciones: iObs >= 0 ? String(f[iObs] ?? "").trim() : "",
-      tipo: "miembro",
-    });
+    if (!Number.isFinite(numero) || numero <= 0) numero = null;
+    if (numero !== null && numsVistos.has(numero)) { avisos.push(`Fila ${linea}: número ${numero} repetido — se le asignará otro.`); numero = null; }
+    if (numero !== null) numsVistos.add(numero);
+    validos.push({ numero, nombre, telefono: iTel >= 0 ? String(f[iTel] ?? "").trim() : "", observaciones: iObs >= 0 ? String(f[iObs] ?? "").trim() : "", tipo: "miembro" });
   });
-
   importPendientes = validos;
-  $("#mi-resumen").innerHTML =
-    `<p><b>${validos.length}</b> personas listas para importar · <b>${avisos.length}</b> avisos</p>`;
-  $("#mi-avisos").innerHTML = avisos.length ?
-    avisos.map(a => `<div class="hist-item">⚠️ ${E(a)}</div>`).join("") :
-    '<div class="hist-item">✅ Sin problemas en el archivo.</div>';
+  $("#mi-resumen").innerHTML = `<p><b>${validos.length}</b> personas listas · <b>${avisos.length}</b> avisos</p>`;
+  $("#mi-avisos").innerHTML = avisos.length ? avisos.map(a => `<div class="hist-item">⚠️ ${E(a)}</div>`).join("") : '<div class="hist-item">✅ Sin problemas.</div>';
   mostrarModal("#modal-importar");
 });
-
 $("#mi-cancelar").addEventListener("click", () => { importPendientes = []; cerrarModales(); });
 $("#mi-confirmar").addEventListener("click", () => {
   let ok = 0, fallos = 0;
-  for (const p of importPendientes) {
-    const r = Datos.agregarMiembro(p);
-    if (r.ok) ok++; else fallos++;
-  }
+  for (const p of importPendientes) { const r = Datos.agregarMiembro(p); if (r.ok) ok++; else fallos++; }
   importPendientes = [];
   cerrarModales();
-  toast(`✅ ${ok} personas importadas` + (fallos ? ` · ${fallos} fallaron` : ""), "exito");
+  toast(`✅ ${ok} importadas` + (fallos ? ` · ${fallos} fallaron` : ""), "exito");
   refrescarTodo();
 });
 
 /* ----------------------- reportes ----------------------- */
 let repActual = "resumen";
-
 $("#rep-tabs").addEventListener("click", e => {
   const chip = e.target.closest(".chip");
   if (!chip) return;
@@ -691,231 +896,184 @@ $("#rep-tabs").addEventListener("click", e => {
   pintarReporte();
 });
 
-/** Devuelve {titulo, filas} del reporte actual para exportar/imprimir. */
 function datosReporte() {
   const s = Datos.estadisticas();
+  const t = tipoAct();
   const activos = Datos.miembros;
-  const conValor = m => (Datos.compromisos[m.id] ? Datos.compromisos[m.id].valor : null);
-  const filaPersona = m => [m.numero, m.nombre, m.tipo === "miembro" ? "Miembro" : "Simpatizante",
-    m.telefono,
-    conValor(m) ?? "", conValor(m) !== null ? Util.fechaCorta(Datos.compromisos[m.id].fecha) : ""];
-  const cab = ["N°", "Nombre", "Tipo", "Teléfono", "Compromiso", "Fecha"];
+  const conValor = m => Datos.tieneCompromiso(m.id) ? Datos.valorComprometido(m.id) : null;
+  const rec = m => t === "materiales" ? Datos.valorEntregado(m.id) : Datos.totalPagado(m.id);
+  const filaPersona = m => [m.numero, m.nombre, m.tipo === "miembro" ? "Miembro" : "Simpatizante", m.telefono, conValor(m) ?? ""];
+  const cab = ["N°", "Nombre", "Tipo", "Teléfono", t === "aportes" ? "Compromiso" : (t === "ventas" ? "Pedido" : "Comprometido")];
 
   switch (repActual) {
     case "resumen":
       return { titulo: "Resumen general", filas: [
         ["Concepto", "Valor"],
+        ["Actividad", s.nombre], ["Tipo", NOMBRE_TIPO[t]],
         ["Meta", s.meta], ["Total comprometido", s.total],
         ["Subtotal miembros", s.subMiembros], ["Subtotal simpatizantes", s.subSimpatizantes],
-        ["Miembros activos", s.nMiembros], ["Simpatizantes", s.nSimpatizantes],
         ["Personas registradas", s.registrados], ["Personas pendientes", s.pendientes],
-        ["Promedio por persona", Math.round(s.promedio)],
-        ["Mayor compromiso", s.mayor ? s.mayor.valor : 0],
-        ["Menor compromiso", s.menor ? s.menor.valor : 0],
-        ["Avance %", s.porcentaje.toFixed(1)], ["Saldo para la meta", s.saldo],
-        ["Total pagado (recaudado)", s.pagado], ["Por cobrar", s.porCobrar],
-        ["Personas al día", s.alDia], ["Personas que deben", s.deben],
-        ["% pagado del compromiso", s.pctPagado.toFixed(1)],
+        ["Promedio", Math.round(s.promedio)],
+        [t === "materiales" ? "Valor entregado" : "Total recaudado", s.pagado],
+        [t === "materiales" ? "Por entregar" : "Por cobrar", s.porCobrar],
+        [t === "materiales" ? "Entregaron todo" : "Al día", s.alDia],
+        ["Faltan", s.deben], ["Avance meta %", s.porcentaje.toFixed(1)],
       ]};
-    case "listado":
-      return { titulo: "Listado completo", filas: [cab, ...Datos.miembros.sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
-    case "pendientes":
-      return { titulo: "Pendientes", filas: [cab, ...activos.filter(m => conValor(m) === null).sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
-    case "compromisos":
-      return { titulo: "Compromisos registrados", filas: [cab, ...activos.filter(m => conValor(m) !== null).sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
+    case "productos": {
+      const cabP = t === "materiales"
+        ? ["Material", "Unidad", "Comprometido", "Entregado", "Falta", "Valor estimado"]
+        : ["Producto", "Precio", "Cantidad", "Valor"];
+      const filas = s.resumenProductos.map(p => t === "materiales"
+        ? [p.nombre, p.unidad || "—", p.cantidad, p.entregado, p.pendiente, p.valor]
+        : [p.nombre, p.precio, p.cantidad, p.valor]);
+      return { titulo: t === "materiales" ? "Materiales" : "Productos vendidos", filas: [cabP, ...filas] };
+    }
+    case "listado": return { titulo: "Listado completo", filas: [cab, ...activos.slice().sort((a, b) => a.numero - b.numero).map(filaPersona)] };
+    case "pendientes": return { titulo: "Pendientes (sin registrar)", filas: [cab, ...activos.filter(m => conValor(m) === null).sort((a, b) => a.numero - b.numero).map(filaPersona)] };
+    case "compromisos": return { titulo: "Registrados", filas: [cab, ...activos.filter(m => conValor(m) !== null).sort((a, b) => a.numero - b.numero).map(filaPersona)] };
     case "pagos": {
-      const cabPago = ["N°", "Nombre", "Compromiso", "Pagado", "Saldo", "Último pago"];
-      const conPagos = activos.filter(m => Datos.totalPagado(m.id) > 0)
-        .sort((a, b) => a.numero - b.numero);
-      return { titulo: "Pagos registrados", filas: [cabPago, ...conPagos.map(m => {
-        const pagos = Datos.pagosDe(m.id);
-        return [m.numero, m.nombre, conValor(m) ?? 0, Datos.totalPagado(m.id), Datos.saldoDe(m.id),
-          Util.fechaCorta(pagos[pagos.length - 1].fecha)];
-      })]};
+      const cabP = ["N°", "Nombre", t === "ventas" ? "Pedido" : "Comprometido", t === "materiales" ? "Entregado" : "Pagado", t === "materiales" ? "Falta valor" : "Saldo"];
+      const con = activos.filter(m => rec(m) > 0).sort((a, b) => a.numero - b.numero);
+      return { titulo: t === "materiales" ? "Entregas" : "Pagos", filas: [cabP, ...con.map(m => [m.numero, m.nombre, conValor(m) ?? 0, rec(m), Math.max(0, (conValor(m) ?? 0) - rec(m))])] };
     }
     case "deudores": {
-      const cabDeuda = ["N°", "Nombre", "Teléfono", "Compromiso", "Pagado", "Debe"];
-      const deudores = activos.filter(m => conValor(m) !== null && Datos.saldoDe(m.id) > 0)
-        .sort((a, b) => Datos.saldoDe(b.id) - Datos.saldoDe(a.id));
-      return { titulo: "Deudores (falta por pagar)", filas: [cabDeuda, ...deudores.map(m =>
-        [m.numero, m.nombre, m.telefono, conValor(m), Datos.totalPagado(m.id), Datos.saldoDe(m.id)])]};
+      const cabD = ["N°", "Nombre", "Teléfono", "Comprometido", t === "materiales" ? "Entregado" : "Pagado", "Falta"];
+      const deu = activos.filter(m => conValor(m) !== null && !Datos.cumplio(m.id)).sort((a, b) => (Datos.saldoDe(b.id)) - (Datos.saldoDe(a.id)));
+      return { titulo: t === "materiales" ? "Falta por entregar" : "Deudores", filas: [cabD, ...deu.map(m => [m.numero, m.nombre, m.telefono, conValor(m), rec(m), Math.max(0, (conValor(m) ?? 0) - rec(m))])] };
     }
-    case "simpatizantes":
-      return { titulo: "Simpatizantes", filas: [cab, ...Datos.miembros.filter(m => m.tipo === "simpatizante").sort((a,b)=>a.numero-b.numero).map(filaPersona)] };
+    case "simpatizantes": return { titulo: "Simpatizantes", filas: [cab, ...activos.filter(m => m.tipo === "simpatizante").sort((a, b) => a.numero - b.numero).map(filaPersona)] };
     case "top": {
-      const top = activos.filter(m => conValor(m) !== null)
-        .sort((a, b) => conValor(b) - conValor(a)).slice(0, 10);
-      return { titulo: "Top 10 mayores compromisos",
-        filas: [["Puesto", "N°", "Nombre", "Tipo", "Compromiso"],
-          ...top.map((m, i) => [i + 1, m.numero, m.nombre, m.tipo, conValor(m)])] };
+      const top = activos.filter(m => conValor(m) !== null).sort((a, b) => conValor(b) - conValor(a)).slice(0, 10);
+      return { titulo: "Top 10", filas: [["Puesto", "N°", "Nombre", "Valor"], ...top.map((m, i) => [i + 1, m.numero, m.nombre, conValor(m)])] };
     }
     case "historial":
       return { titulo: "Historial de movimientos", filas: [
-        ["Fecha", "N°", "Nombre", "Acción", "Valor", "Usuario", "Observaciones"],
-        ...Datos.historial.slice().reverse().map(h =>
-          [Util.fechaHora(h.fecha), h.numero, h.nombre, h.accion, h.valor ?? "", h.usuario, h.observaciones]),
+        ["Fecha", "Actividad", "N°", "Nombre", "Acción", "Valor"],
+        ...Datos.historial.slice().reverse().map(h => [Util.fechaHora(h.fecha), h.actividadNombre || "", h.numero, h.nombre, h.accion, h.valor ?? ""]),
       ]};
   }
 }
 
 function pintarReporte() {
+  // ocultar pestaña Productos si es aportes
+  const esAportes = tipoAct() === "aportes";
+  $(".rep-solo-productos").classList.toggle("oculta", esAportes);
+  if (esAportes && repActual === "productos") { repActual = "resumen"; $$("#rep-tabs .chip").forEach(c => c.classList.toggle("activo", c.dataset.rep === "resumen")); }
+
   const { titulo, filas } = datosReporte();
   const s = Datos.estadisticas();
   let html = "";
-
   if (repActual === "resumen") {
+    const mat = s.tipo === "materiales";
     html += `<div class="rep-kpis">
-      <div class="rep-kpi"><span class="etiqueta">Total</span><b>${Util.moneda(s.total)}</b></div>
-      <div class="rep-kpi"><span class="etiqueta">Meta</span><b>${Util.moneda(s.meta)}</b></div>
-      <div class="rep-kpi"><span class="etiqueta">Avance</span><b>${s.porcentaje.toFixed(1)}%</b></div>
+      <div class="rep-kpi"><span class="etiqueta">${mat ? "Valor estimado" : "Total"}</span><b>${money(s.total)}</b></div>
+      <div class="rep-kpi"><span class="etiqueta">${mat ? "Entregado" : "Recaudado"}</span><b>${money(s.pagado)}</b></div>
       <div class="rep-kpi"><span class="etiqueta">Registrados</span><b>${s.registrados}</b></div>
-      <div class="rep-kpi"><span class="etiqueta">Pendientes</span><b>${s.pendientes}</b></div>
-      <div class="rep-kpi"><span class="etiqueta">Promedio</span><b>${Util.moneda(s.promedio)}</b></div>
-    </div>
-    <canvas id="rep-canvas" class="rep-grafica" width="640" height="320"></canvas>`;
+      <div class="rep-kpi"><span class="etiqueta">${mat ? "Entregaron" : "Al día"}</span><b>${s.alDia}</b></div>
+      <div class="rep-kpi"><span class="etiqueta">Faltan</span><b>${s.deben}</b></div>
+      <div class="rep-kpi"><span class="etiqueta">Avance</span><b>${s.porcentaje.toFixed(1)}%</b></div>
+    </div><canvas id="rep-canvas" class="rep-grafica" width="640" height="320"></canvas>`;
   }
-
-  const esNumerica = (celda, j, fila0) => typeof celda === "number" ||
-    ["compromiso", "total", "valor", "personas", "con compromiso", "puesto", "n°", "pagado", "saldo", "debe"].includes(String(fila0[j]).toLowerCase());
-  html += "<table><thead><tr>" +
-    filas[0].map(c => `<th>${E(c)}</th>`).join("") + "</tr></thead><tbody>" +
+  const dinero = ["compromiso", "pedido", "comprometido", "total", "valor", "pagado", "entregado", "saldo", "falta", "recaudado", "meta", "subtotal", "promedio", "cobrar", "estimado", "por entregar", "precio"];
+  const esCol = j => dinero.some(p => String(filas[0][j]).toLowerCase().includes(p));
+  html += "<table><thead><tr>" + filas[0].map(c => `<th>${E(c)}</th>`).join("") + "</tr></thead><tbody>" +
     filas.slice(1).map(f => "<tr>" + f.map((c, j) => {
-      const esDinero = ["compromiso", "total", "valor", "mayor compromiso", "menor compromiso", "pagado", "saldo", "debe"].some(p =>
-        String(filas[0][j]).toLowerCase().includes(p.split(" ")[0]) && typeof c === "number") ||
-        (repActual === "resumen" && typeof c === "number" && /meta|total|subtotal|promedio|mayor|menor|saldo|cobrar/i.test(String(f[0])));
-      const cont = esDinero ? Util.moneda(c) : E(c);
-      return `<td class="${esNumerica(c, j, filas[0]) ? "derecha" : ""}">${cont}</td>`;
-    }).join("") + "</tr>").join("") +
-    "</tbody></table>";
-
+      const num = typeof c === "number";
+      const esDinero = num && esCol(j) && !/^(cantidad|comprometido|entregado|falta|puesto|n°)$/i.test(String(filas[0][j]));
+      const cont = (esDinero && !/cantidad|puesto|^n°$/i.test(String(filas[0][j]))) ? money(c) : E(c);
+      return `<td class="${num ? "derecha" : ""}">${cont}</td>`;
+    }).join("") + "</tr>").join("") + "</tbody></table>";
   if (filas.length === 1) html += '<div class="vacio">Sin datos para este reporte.</div>';
   $("#rep-contenido").innerHTML = html;
-
-  const canvas = $("#rep-canvas");
-  if (canvas) dibujarGrafica(canvas);
+  const c = $("#rep-canvas");
+  if (c) dibujarGrafica(c);
 }
 
-/** Gráfica de barras sencilla en canvas (sin librerías). */
 function dibujarGrafica(canvas) {
   const ctx = canvas.getContext("2d");
   const estilo = getComputedStyle(document.documentElement);
   const acento = estilo.getPropertyValue("--acento").trim() || "#6d28d9";
   const textoCol = estilo.getPropertyValue("--texto-suave").trim() || "#666";
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
   const s = Datos.estadisticas();
-  const datosG = [["Miembros", s.subMiembros], ["Simpatizantes", s.subSimpatizantes], ["Meta", s.meta]];
-  if (!datosG.length) return;
-
+  const datosG = [["Comprometido", s.total], [s.tipo === "materiales" ? "Entregado" : "Recaudado", s.pagado], ["Meta", s.meta]];
   const max = Math.max(...datosG.map(d => d[1]), 1);
-  const margen = 10, abajo = 46;
-  const anchoBarra = (canvas.width - margen * 2) / datosG.length;
+  const margen = 10, abajo = 46, anchoBarra = (canvas.width - margen * 2) / datosG.length;
   ctx.font = "13px system-ui";
   datosG.forEach(([nombre, valor], i) => {
     const h = (canvas.height - abajo - 24) * (valor / max);
     const x = margen + i * anchoBarra + anchoBarra * 0.12;
     const y = canvas.height - abajo - h;
-    ctx.fillStyle = acento;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, anchoBarra * 0.76, h, 6);
-    else ctx.rect(x, y, anchoBarra * 0.76, h);
+    ctx.fillStyle = acento; ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, anchoBarra * 0.76, h, 6); else ctx.rect(x, y, anchoBarra * 0.76, h);
     ctx.fill();
-    ctx.fillStyle = textoCol;
-    ctx.textAlign = "center";
+    ctx.fillStyle = textoCol; ctx.textAlign = "center";
     const cx = x + anchoBarra * 0.38;
-    ctx.fillText(Util.moneda(valor), cx, y - 6);
-    const etiqueta = String(nombre).slice(0, 12);
-    ctx.fillText(etiqueta, cx, canvas.height - abajo + 18);
+    ctx.fillText(money(valor), cx, y - 6);
+    ctx.fillText(String(nombre).slice(0, 12), cx, canvas.height - abajo + 18);
   });
 }
 
-/* --- exportaciones de reportes --- */
-$("#rep-excel").addEventListener("click", () => {
-  const { titulo, filas } = datosReporte();
-  Util.exportarExcel("Aportes - " + titulo, titulo, filas);
-  toast("Excel generado", "exito");
-});
-$("#rep-csv").addEventListener("click", () => {
-  const { titulo, filas } = datosReporte();
-  Util.descargar("Aportes - " + titulo + ".csv", "﻿" + Util.aCSV(filas), "text/csv;charset=utf-8");
-  toast("CSV generado", "exito");
-});
+$("#rep-excel").addEventListener("click", () => { const { titulo, filas } = datosReporte(); Util.exportarExcel(Datos.actividadActiva().nombre + " - " + titulo, titulo, filas); toast("Excel generado", "exito"); });
+$("#rep-csv").addEventListener("click", () => { const { titulo, filas } = datosReporte(); Util.descargar(Datos.actividadActiva().nombre + " - " + titulo + ".csv", "﻿" + Util.aCSV(filas), "text/csv;charset=utf-8"); toast("CSV generado", "exito"); });
 $("#rep-imprimir").addEventListener("click", () => {
   const { titulo, filas } = datosReporte();
-  const tabla = "<table><thead><tr>" + filas[0].map(c => `<th>${E(c)}</th>`).join("") +
-    "</tr></thead><tbody>" + filas.slice(1).map(f =>
-      "<tr>" + f.map(c => `<td>${E(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
-  Util.imprimir(titulo, "", tabla);
+  const tabla = "<table><thead><tr>" + filas[0].map(c => `<th>${E(c)}</th>`).join("") + "</tr></thead><tbody>" +
+    filas.slice(1).map(f => "<tr>" + f.map(c => `<td>${E(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+  Util.imprimir(Datos.actividadActiva().nombre + " · " + titulo, "", tabla);
 });
 
 /* ----------------------- ajustes ----------------------- */
 function pintarAjustes() {
-  // indicador permanente de estado sin conexión
-  if ("caches" in window) {
-    caches.keys().then(claves => {
-      $("#version-app").textContent = claves.length
-        ? "Control de Aportes v1.0 · ✅ GUARDADA: funciona sin internet"
-        : "Control de Aportes v1.0 · ⏳ Aún no guardada para uso sin internet";
-    }).catch(() => {});
-  }
   const cfg = Datos.config;
+  const a = Datos.actividadActiva();
+  $("#cfg-act-actual").textContent = a.nombre + " (" + NOMBRE_TIPO[a.tipo] + ")";
+  $("#cfg-campana").value = a.nombre;
+  $("#cfg-meta").value = a.meta || "";
+  $("#cfg-meta-lbl").textContent = a.tipo === "materiales" ? "Meta de valor estimado (opcional)" : "Meta económica (opcional)";
   $("#cfg-iglesia").value = cfg.iglesia;
-  $("#cfg-campana").value = cfg.campana;
-  $("#cfg-meta").value = cfg.meta || "";
   $("#cfg-moneda").value = cfg.moneda;
   $("#cfg-operador").value = cfg.operador;
   $("#cfg-color").value = cfg.color;
   $("#cfg-logo-previa").classList.toggle("oculta", !cfg.logo);
   if (cfg.logo) $("#cfg-logo-img").src = cfg.logo;
+  pintarProductosAjustes();
 }
-
+$("#cfg-act-guardar").addEventListener("click", () => {
+  const a = Datos.actividadActiva();
+  Datos.renombrarActividad(a.id, $("#cfg-campana").value.trim() || a.nombre);
+  Datos.setMetaActividad(a.id, $("#cfg-meta").value);
+  aplicarTema();
+  toast("✅ Actividad guardada", "exito");
+  pintarDashboard();
+});
 $("#cfg-logo").addEventListener("change", e => {
   const archivo = e.target.files[0];
   if (!archivo) return;
   const lector = new FileReader();
   lector.onload = () => {
-    // reducir el logo a 128px para no llenar el almacenamiento
     const img = new Image();
     img.onload = () => {
-      const c = document.createElement("canvas");
-      const lado = 128;
-      c.width = lado; c.height = lado;
-      const cctx = c.getContext("2d");
-      const min = Math.min(img.width, img.height);
-      cctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, lado, lado);
-      Datos.config.logo = c.toDataURL("image/png");
-      Datos.guardar();
-      pintarAjustes();
-      aplicarTema();
-      toast("Logo actualizado", "exito");
+      const c = document.createElement("canvas"); const lado = 128; c.width = lado; c.height = lado;
+      const cc = c.getContext("2d"); const min = Math.min(img.width, img.height);
+      cc.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, lado, lado);
+      Datos.config.logo = c.toDataURL("image/png"); Datos.guardar(); pintarAjustes(); aplicarTema(); toast("Logo actualizado", "exito");
     };
     img.src = String(lector.result);
   };
   lector.readAsDataURL(archivo);
 });
-
-$("#cfg-logo-quitar").addEventListener("click", () => {
-  Datos.config.logo = null;
-  Datos.guardar();
-  pintarAjustes();
-  aplicarTema();
-});
-
+$("#cfg-logo-quitar").addEventListener("click", () => { Datos.config.logo = null; Datos.guardar(); pintarAjustes(); aplicarTema(); });
 $("#cfg-guardar").addEventListener("click", () => {
   const cfg = Datos.config;
   cfg.iglesia = $("#cfg-iglesia").value.trim() || "Mi Iglesia";
-  cfg.campana = $("#cfg-campana").value.trim() || "Campaña";
-  cfg.meta = Math.max(0, Number($("#cfg-meta").value) || 0);
   cfg.moneda = $("#cfg-moneda").value.trim() || "$";
   cfg.operador = $("#cfg-operador").value.trim();
   cfg.color = $("#cfg-color").value;
-  Datos.guardar();
-  aplicarTema();
-  toast("✅ Configuración guardada", "exito");
-  pintarDashboard();
+  Datos.guardar(); aplicarTema(); toast("✅ Configuración guardada", "exito"); pintarDashboard();
 });
 
-/* --- respaldos --- */
+/* respaldos */
 $("#bk-exportar").addEventListener("click", () => {
   const fecha = new Date().toISOString().slice(0, 10);
   Util.descargar(`Respaldo Aportes ${fecha}.json`, Datos.exportarRespaldo(), "application/json");
@@ -923,51 +1081,39 @@ $("#bk-exportar").addEventListener("click", () => {
 });
 $("#bk-importar").addEventListener("click", () => $("#bk-archivo").click());
 $("#bk-archivo").addEventListener("change", e => {
-  const archivo = e.target.files[0];
-  e.target.value = "";
+  const archivo = e.target.files[0]; e.target.value = "";
   if (!archivo) return;
-  confirmar("Restaurar respaldo",
-    "Esto reemplazará TODOS los datos actuales por los del archivo. ¿Continuar?",
+  confirmar("Restaurar respaldo", "Esto reemplazará TODOS los datos actuales. ¿Continuar?",
     [
       { texto: "Sí, restaurar", clase: "btn-peligro", al: () => {
         const lector = new FileReader();
-        lector.onload = () => {
-          const r = Datos.importarRespaldo(String(lector.result));
-          if (r.ok) { toast("✅ Respaldo restaurado", "exito"); aplicarTema(); refrescarTodo(); }
-          else toast(r.error, "error");
-        };
+        lector.onload = () => { const r = Datos.importarRespaldo(String(lector.result)); if (r.ok) { toast("✅ Respaldo restaurado", "exito"); aplicarTema(); refrescarTodo(); } else toast(r.error, "error"); };
         lector.readAsText(archivo);
       }},
       { texto: "Cancelar" },
     ]);
 });
-
-/* --- zona delicada --- */
 $("#btn-nueva-campana").addEventListener("click", () => {
-  confirmar("Iniciar campaña nueva",
-    "Se borrarán los compromisos actuales (quedan en el historial) y se conservará la lista de miembros. ¿Continuar?",
+  confirmar("Reiniciar esta actividad", "Se borrarán los registros de “" + Datos.actividadActiva().nombre + "” (compromisos, pedidos, pagos y entregas). Se conservan las personas y los productos. ¿Continuar?",
     [
-      { texto: "Sí, iniciar campaña nueva", clase: "btn-peligro-suave", al: () => {
-        Datos.nuevaCampana(); toast("Campaña reiniciada", "exito"); refrescarTodo();
-      }},
+      { texto: "Sí, reiniciar", clase: "btn-peligro-suave", al: () => { Datos.reiniciarActividad(); toast("Actividad reiniciada", "exito"); refrescarTodo(); } },
       { texto: "Cancelar" },
     ]);
 });
 $("#btn-borrar-todo").addEventListener("click", () => {
-  confirmar("⚠️ Borrar TODO",
-    "Se borrarán miembros, compromisos, historial y configuración. Esta acción no se puede deshacer. ¿Seguro?",
+  confirmar("⚠️ Borrar TODO", "Se borrarán actividades, personas, historial y configuración. No se puede deshacer. ¿Seguro?",
     [
-      { texto: "Sí, borrar todo definitivamente", clase: "btn-peligro", al: () => {
-        Datos.borrarTodo(); aplicarTema(); refrescarTodo(); toast("Datos borrados");
-      }},
+      { texto: "Sí, borrar todo", clase: "btn-peligro", al: () => { Datos.borrarTodo(); aplicarTema(); refrescarTodo(); irA("inicio"); toast("Datos borrados"); } },
       { texto: "Cancelar" },
     ]);
 });
 
 /* ----------------------- refresco global ----------------------- */
 function refrescarTodo() {
+  pintarBarraActividad();
   pintarDashboard();
   pintarMiniResumen();
+  if (vistaActual === "registro") prepararRegistro();
   if (vistaActual === "miembros") pintarMiembros();
   if (vistaActual === "captura") pintarCaptura();
   if (vistaActual === "reportes") pintarReporte();
@@ -980,10 +1126,8 @@ function iniciar() {
   tictac();
   pintarDashboard();
   pintarMiniResumen();
-  // PWA: el service worker solo funciona bajo http(s)
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").then(() => {
-      // avisar cuando la app ya quedó guardada para uso sin internet
       navigator.serviceWorker.ready.then(() => {
         setTimeout(() => {
           caches.keys().then(claves => {

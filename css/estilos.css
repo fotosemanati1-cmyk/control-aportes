@@ -144,6 +144,45 @@ html[data-tema="oscuro"] .btn-peligro-suave { background: #7f1d1d; color: #fecac
 .campo-doble { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .buscador { margin-top: 8px; }
 
+/* ---------- Barra de actividad ---------- */
+.barra-actividad {
+  position: sticky; top: 60px; z-index: 25;
+  background: var(--fondo); padding: 8px 14px;
+  border-bottom: 1px solid var(--borde);
+}
+.btn-actividad {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  background: var(--superficie); border: 1px solid var(--borde);
+  border-radius: 12px; padding: 8px 12px; cursor: pointer;
+  color: var(--texto); font-weight: 700; box-shadow: var(--sombra);
+}
+.act-nombre-bar { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn-actividad .flecha { color: var(--texto-suave); }
+
+/* lista de actividades (modal) */
+.lista-act { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 50dvh; overflow-y: auto; }
+.act-item { display: flex; align-items: center; gap: 8px; border: 1px solid var(--borde); border-radius: 12px; padding: 4px; }
+.act-item.act-actual { border-color: var(--acento); background: var(--acento-suave); }
+.act-elegir { flex: 1; display: flex; align-items: center; gap: 10px; background: none; border: none; cursor: pointer; text-align: left; color: var(--texto); padding: 8px; }
+.act-ico { font-size: 1.5rem; }
+.act-acciones { display: flex; gap: 4px; padding-right: 4px; }
+
+/* productos (ajustes) */
+.lista-productos { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.prod-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--borde); border-radius: 10px; padding: 8px 12px; }
+.prod-item .texto-suave { display: block; }
+
+/* grid de productos en registro */
+.reg-grid { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.reg-fila-prod { display: flex; align-items: center; gap: 10px; }
+.reg-prod-info { flex: 1; min-width: 0; }
+.reg-prod-info b { display: block; }
+.reg-prod-info .texto-suave { display: block; font-size: .78rem; }
+.reg-prod-cant { width: 90px; padding: 12px; font-size: 1.1rem; font-weight: 700; text-align: right; border: 2px solid var(--borde); border-radius: 10px; background: var(--superficie); color: var(--texto); }
+.reg-prod-cant:focus { border-color: var(--acento); outline: none; }
+.reg-grid-total { display: flex; justify-content: space-between; align-items: center; padding: 10px 2px; font-weight: 700; border-top: 2px solid var(--borde); }
+.reg-grid-total b { font-size: 1.2rem; color: var(--acento); }
+
 /* ---------- Modo Compromiso / Pago ---------- */
 .toggle-modo {
   display: flex; gap: 6px; margin: 10px 0;
