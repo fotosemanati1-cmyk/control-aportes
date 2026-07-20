@@ -99,7 +99,6 @@
         <div id="reg-nombre" class="reg-nombre">—</div>
         <div class="reg-detalles">
           <span id="reg-tipo" class="badge">—</span>
-          <span id="reg-estado" class="badge">—</span>
         </div>
         <div id="reg-previo" class="reg-previo oculta"></div>
         <button id="reg-deshacer-pago" class="btn btn-suave oculta">↩ Anular último pago</button>
@@ -189,7 +188,7 @@
     <div class="tarjeta sin-relleno">
       <div class="tabla-scroll">
         <table class="tabla-miembros">
-          <thead><tr><th>N°</th><th>Nombre</th><th>Tipo</th><th>Teléfono</th><th>Estado</th><th>Compromiso</th><th>Pagado</th><th>Saldo</th><th></th></tr></thead>
+          <thead><tr><th>N°</th><th>Nombre</th><th>Tipo</th><th>Teléfono</th><th>Compromiso</th><th>Pagado</th><th>Saldo</th><th></th></tr></thead>
           <tbody id="mie-cuerpo"></tbody>
         </table>
       </div>
@@ -275,9 +274,6 @@
       <select id="mm-tipo"><option value="miembro">Miembro</option><option value="simpatizante">Simpatizante</option></select>
     </label>
     <label class="campo campo-avanzado"><span>Teléfono</span><input id="mm-telefono" type="tel" autocomplete="off"></label>
-    <label class="campo campo-avanzado"><span>Estado</span>
-      <select id="mm-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
-    </label>
     <label class="campo"><span>Observaciones</span><textarea id="mm-observaciones" rows="2"></textarea></label>
     <label class="campo oculta" id="mm-campo-valor"><span>Valor del compromiso (opcional)</span><input id="mm-valor" type="number" inputmode="numeric" min="0"></label>
     <div id="mm-error" class="aviso-error oculta"></div>

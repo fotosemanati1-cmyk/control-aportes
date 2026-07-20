@@ -128,8 +128,6 @@ function mostrarInfoRegistro(m, huboTexto) {
   $("#reg-nombre").textContent = m.numero + " · " + m.nombre;
   $("#reg-tipo").textContent = m.tipo === "miembro" ? "Miembro" : "Simpatizante";
   $("#reg-tipo").className = "badge " + (m.tipo === "miembro" ? "badge-acento" : "badge-suave");
-  $("#reg-estado").textContent = m.estado === "activo" ? "Activo" : "Inactivo";
-  $("#reg-estado").className = "badge " + (m.estado === "activo" ? "badge-exito" : "badge-error");
   const tiene = Datos.tieneCompromiso(m.id);
   const hayPagos = Datos.pagosDe(m.id).length > 0;
   $("#reg-deshacer-pago").classList.toggle("oculta", !(modoRegistro === "pago" && hayPagos));
@@ -401,7 +399,7 @@ function coincideBusqueda(m, texto) {
   return String(m.numero).includes(t) ||
     m.nombre.toLowerCase().includes(t) ||
     (m.telefono || "").toLowerCase().includes(t) ||
-    m.tipo.includes(t) || m.estado.includes(t);
+    m.tipo.includes(t);
 }
 
 function pasaFiltro(m) {
@@ -438,7 +436,6 @@ function pintarMiembros() {
       <td>${E(m.nombre)}</td>
       <td><span class="badge ${m.tipo === "miembro" ? "badge-acento" : "badge-suave"}">${m.tipo === "miembro" ? "Miembro" : "Simp."}</span></td>
       <td>${E(m.telefono) || "—"}</td>
-      <td><span class="badge ${m.estado === "activo" ? "badge-exito" : "badge-error"}">${m.estado}</span></td>
       <td class="derecha">${c ? "<b>" + Util.moneda(c.valor) + "</b>" : "—"}</td>
       <td class="derecha">${pagado > 0 ? Util.moneda(pagado) : "—"}</td>
       <td>${celdaSaldo}</td>
@@ -497,12 +494,10 @@ function abrirModalMiembro(id, tipoInicial) {
   $("#mm-nombre").value = m ? m.nombre : "";
   $("#mm-telefono").value = m ? m.telefono : "";
   $("#mm-tipo").value = m ? m.tipo : (tipoInicial || "miembro");
-  $("#mm-estado").value = m ? m.estado : "activo";
   $("#mm-observaciones").value = m ? m.observaciones : "";
   $("#mm-valor").value = "";
   $("#mm-campo-valor").classList.toggle("oculta", !!m); // valor solo al crear
-  // al AGREGAR se ocultan los campos avanzados (teléfono, estado);
-  // al EDITAR sí se muestran para poder corregirlos
+  // al AGREGAR se oculta el teléfono; al EDITAR sí se muestra para poder completarlo
   $$("#modal-miembro .campo-avanzado").forEach(c => c.classList.toggle("oculta", !m));
   $("#mm-error").classList.add("oculta");
   mostrarModal("#modal-miembro");
@@ -516,7 +511,6 @@ $("#mm-guardar").addEventListener("click", () => {
     nombre: $("#mm-nombre").value,
     telefono: $("#mm-telefono").value,
     tipo: $("#mm-tipo").value,
-    estado: $("#mm-estado").value,
     observaciones: $("#mm-observaciones").value,
   };
   const r = editandoId ? Datos.editarMiembro(editandoId, campos) : Datos.agregarMiembro(campos);
@@ -686,9 +680,9 @@ function datosReporte() {
   const activos = Datos.miembros.filter(m => m.estado === "activo");
   const conValor = m => (Datos.compromisos[m.id] ? Datos.compromisos[m.id].valor : null);
   const filaPersona = m => [m.numero, m.nombre, m.tipo === "miembro" ? "Miembro" : "Simpatizante",
-    m.telefono, m.estado,
+    m.telefono,
     conValor(m) ?? "", conValor(m) !== null ? Util.fechaCorta(Datos.compromisos[m.id].fecha) : ""];
-  const cab = ["N°", "Nombre", "Tipo", "Teléfono", "Estado", "Compromiso", "Fecha"];
+  const cab = ["N°", "Nombre", "Tipo", "Teléfono", "Compromiso", "Fecha"];
 
   switch (repActual) {
     case "resumen":
